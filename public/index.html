@@ -138,8 +138,12 @@
       </section>
 
       <div id="admin-dashboard" hidden>
+        <div class="admin-mobile-toggle" role="tablist" aria-label="Admin Sections">
+          <button id="admin-panel-queue" type="button" class="tab-btn active" role="tab" aria-selected="true">Queue Control</button>
+          <button id="admin-panel-shift" type="button" class="tab-btn" role="tab" aria-selected="false">Doctor &amp; Shift Timing</button>
+        </div>
         <div class="two-col">
-          <section class="card">
+          <section id="admin-shift-card" class="card admin-panel-hidden-mobile">
             <h2>Doctor &amp; Shift Timings</h2>
             <p class="muted small">Changing Morning or Evening shift start time automatically recalculates waiting times for that shift.</p>
             <form id="shift-form" class="form-stack">
@@ -214,7 +218,7 @@
             <p id="shift-error" class="error-msg" hidden></p>
           </section>
 
-          <section class="card">
+          <section id="admin-queue-card" class="card">
             <div class="card-header-row">
               <h2>Queue Control</h2>
               <div class="btn-group">

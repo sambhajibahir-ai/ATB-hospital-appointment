@@ -689,10 +689,40 @@ body {
   white-space: nowrap;
 }
 
+.admin-mobile-toggle {
+  display: none;
+}
+
 @media (max-width: 760px) {
   .two-col,
   .form-row {
     grid-template-columns: 1fr;
+  }
+
+  .admin-mobile-toggle {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 4px;
+    gap: 4px;
+    margin-bottom: 12px;
+    box-shadow: var(--shadow);
+  }
+
+  .admin-mobile-toggle .tab-btn {
+    min-height: 44px;
+    text-align: center;
+  }
+
+  .admin-mobile-toggle .tab-btn.active {
+    background: var(--primary);
+    color: #fff;
+  }
+
+  .admin-panel-hidden-mobile {
+    display: none;
   }
 }
 

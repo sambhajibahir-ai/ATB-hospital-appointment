@@ -54,6 +54,10 @@ const els = {
   adminPinInput: document.getElementById('admin-pin-input'),
   adminLoginError: document.getElementById('admin-login-error'),
   adminDashboard: document.getElementById('admin-dashboard'),
+  adminPanelQueue: document.getElementById('admin-panel-queue'),
+  adminPanelShift: document.getElementById('admin-panel-shift'),
+  adminShiftCard: document.getElementById('admin-shift-card'),
+  adminQueueCard: document.getElementById('admin-queue-card'),
 
   shiftForm: document.getElementById('shift-form'),
   adminDocName: document.getElementById('admin-doc-name'),
@@ -358,6 +362,19 @@ els.bookingForm.querySelectorAll('input[name="booking-shift"]').forEach((radio) 
 
 els.adminTabMorning.addEventListener('click', () => setAdminShift('morning'));
 els.adminTabEvening.addEventListener('click', () => setAdminShift('evening'));
+
+function setAdminMobilePanel(panel) {
+  const showQueue = panel === 'queue';
+  els.adminPanelQueue.classList.toggle('active', showQueue);
+  els.adminPanelShift.classList.toggle('active', !showQueue);
+  els.adminPanelQueue.setAttribute('aria-selected', String(showQueue));
+  els.adminPanelShift.setAttribute('aria-selected', String(!showQueue));
+  els.adminQueueCard.classList.toggle('admin-panel-hidden-mobile', !showQueue);
+  els.adminShiftCard.classList.toggle('admin-panel-hidden-mobile', showQueue);
+}
+
+els.adminPanelQueue.addEventListener('click', () => setAdminMobilePanel('queue'));
+els.adminPanelShift.addEventListener('click', () => setAdminMobilePanel('shift'));
 
 els.bookingForm.addEventListener('submit', async (e) => {
   e.preventDefault();
