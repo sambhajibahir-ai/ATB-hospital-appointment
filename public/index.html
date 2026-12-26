@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clinic Queue — Simple Doctor Appointment</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">+</div>
+        <div>
+          <h1 id="doctor-name">Dr. Sharma</h1>
+          <p id="doctor-meta" class="muted">General Physician</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span id="clinic-status-badge" class="status-pill status-open">Open</span>
+        <nav class="tabs" role="tablist">
+          <button id="tab-patient" class="tab-btn active" role="tab" aria-selected="true">Patient</button>
+          <button id="tab-admin" class="tab-btn" role="tab" aria-selected="false">Admin</button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- PATIENT VIEW -->
+    <main id="patient-view" class="view">
+      <div class="shift-bar" role="group" aria-label="Select Shift">
+        <button id="patient-shift-morning" type="button" class="shift-pill active" data-shift="morning">
+          <span class="shift-pill-title">Morning Shift</span>
+          <span id="morning-time-label" class="shift-pill-time">9:00 AM – 1:00 PM</span>
+        </button>
+        <button id="patient-shift-evening" type="button" class="shift-pill" data-shift="evening">
+          <span class="shift-pill-title">Evening Shift</span>
+          <span id="evening-time-label" class="shift-pill-time">5:00 PM – 9:00 PM</span>
+        </button>
+      </div>
+
+      <section class="stats-grid" aria-label="Live Queue Summary">
+        <div class="stat-card highlight">
+          <span class="stat-label">With Doctor Now</span>
+          <strong id="stat-now-serving" class="stat-value">—</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Waiting</span>
+          <strong id="stat-waiting" class="stat-value">0</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Next Queue #</span>
+          <strong id="stat-next-queue" class="stat-value">#1</strong>
+          <span id="stat-next-time" class="stat-sub">Approx. 9:00 AM</span>
+        </div>
+      </section>
+
+      <div class="two-col">
+        <section class="card">
+          <h2>Book Appointment</h2>
+          <p class="muted small">Choose Morning or Evening shift. No time slot needed — tentative <span id="slot-mins-label">10</span>-min estimate per patient.</p>
+
+          <form id="booking-form" class="form-stack">
+            <div class="field">
+              <span>Select Shift</span>
+              <div class="shift-radio-group">
+                <label class="shift-radio">
+                  <input type="radio" name="booking-shift" value="morning" checked />
+                  <span>Morning</span>
+                </label>
+                <label class="shift-radio">
+                  <input type="radio" name="booking-shift" value="evening" />
+                  <span>Evening</span>
+                </label>
+              </div>
+            </div>
+            <label class="field">
+              <span>Patient Name</span>
+              <input id="patient-name" type="text" placeholder="e.g. Rahul Verma" required minlength="2" autocomplete="name" />
+            </label>
+            <label class="field">
+              <span>Phone Number</span>
+              <input id="patient-phone" type="tel" placeholder="e.g. 9876543210" required minlength="7" autocomplete="tel" />
+            </label>
+            <button id="book-submit-btn" type="submit" class="btn btn-primary">Get Queue Number</button>
+          </form>
+          <p id="booking-error" class="error-msg" hidden></p>
+
+          <div id="my-ticket-box" class="ticket-card" hidden>
+            <div class="ticket-header">
+              <span>Your Queue Ticket (<span id="ticket-shift-label">Morning</span>)</span>
+              <button id="clear-ticket-btn" type="button" class="link-btn">Book Another</button>
+            </div>
+            <div class="ticket-main">
+              <div class="ticket-number" id="ticket-queue-num">#1</div>
+              <div class="ticket-info">
+                <div class="ticket-name" id="ticket-name">—</div>
+                <div class="ticket-approx">Approx. Time: <strong id="ticket-approx-time">—</strong></div>
+                <div class="ticket-status" id="ticket-status-text">Waiting</div>
+              </div>
+            </div>
+            <p class="ticket-note">Times update automatically if the doctor's shift timing changes.</p>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header-row">
+            <h2>Live Queue (<span id="queue-shift-heading">Morning</span>)</h2>
+            <form id="lookup-form" class="lookup-inline">
+              <input id="lookup-input" type="text" placeholder="Find by phone or #" aria-label="Find ticket by phone or queue number" />
+              <button type="submit" class="btn btn-ghost btn-sm">Find</button>
+            </form>
+          </div>
+          <p id="lookup-result" class="muted small" hidden></p>
+          <div id="patient-queue-list" class="queue-list">
+            <p class="empty-state">No patients in queue yet today.</p>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- ADMIN VIEW -->
+    <main id="admin-view" class="view" hidden>
+      <section id="admin-login-card" class="card narrow-card">
+        <h2>Admin Access</h2>
+        <p class="muted small">Enter admin PIN to change doctor shift timings and manage the queue. (Default PIN: <code>1234</code>)</p>
+        <form id="admin-login-form" class="form-stack">
+          <label class="field">
+            <span>Admin PIN</span>
+            <input id="admin-pin-input" type="password" placeholder="Enter PIN" required />
+          </label>
+          <button type="submit" class="btn btn-primary">Unlock Admin</button>
+        </form>
+        <p id="admin-login-error" class="error-msg" hidden></p>
+      </section>
+
+      <div id="admin-dashboard" hidden>
+        <div class="two-col">
+          <section class="card">
+            <h2>Doctor &amp; Shift Timings</h2>
+            <p class="muted small">Changing Morning or Evening shift start time automatically recalculates waiting times for that shift.</p>
+            <form id="shift-form" class="form-stack">
+              <div class="form-row">
+                <label class="field">
+                  <span>Doctor Name</span>
+                  <input id="admin-doc-name" type="text" required />
+                </label>
+                <label class="field">
+                  <span>Specialty</span>
+                  <input id="admin-doc-specialty" type="text" required />
+                </label>
+              </div>
+
+              <div class="shift-config-box">
+                <div class="shift-config-head">
+                  <strong>Morning Shift</strong>
+                  <label class="toggle-inline">
+                    <input id="admin-morning-enabled" type="checkbox" checked />
+                    <span>Open</span>
+                  </label>
+                </div>
+                <div class="form-row">
+                  <label class="field">
+                    <span>Start</span>
+                    <input id="admin-morning-start" type="time" required />
+                  </label>
+                  <label class="field">
+                    <span>End</span>
+                    <input id="admin-morning-end" type="time" required />
+                  </label>
+                </div>
+              </div>
+
+              <div class="shift-config-box">
+                <div class="shift-config-head">
+                  <strong>Evening Shift</strong>
+                  <label class="toggle-inline">
+                    <input id="admin-evening-enabled" type="checkbox" checked />
+                    <span>Open</span>
+                  </label>
+                </div>
+                <div class="form-row">
+                  <label class="field">
+                    <span>Start</span>
+                    <input id="admin-evening-start" type="time" required />
+                  </label>
+                  <label class="field">
+                    <span>End</span>
+                    <input id="admin-evening-end" type="time" required />
+                  </label>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <label class="field">
+                  <span>Mins / Patient</span>
+                  <input id="admin-slot-mins" type="number" min="1" max="120" required />
+                </label>
+                <label class="field">
+                  <span>Clinic Status</span>
+                  <select id="admin-clinic-status">
+                    <option value="open">Open</option>
+                    <option value="break">On Break</option>
+                    <option value="closed">Closed</option>
+                  </select>
+                </label>
+              </div>
+              <button type="submit" class="btn btn-primary">Save Shift Timings</button>
+            </form>
+            <p id="shift-feedback" class="success-msg" hidden></p>
+            <p id="shift-error" class="error-msg" hidden></p>
+          </section>
+
+          <section class="card">
+            <div class="card-header-row">
+              <h2>Queue Control</h2>
+              <div class="btn-group">
+                <button id="call-next-btn" type="button" class="btn btn-primary btn-sm">Call Next</button>
+                <button id="reset-queue-btn" type="button" class="btn btn-danger btn-sm">Reset Shift</button>
+              </div>
+            </div>
+            <div class="tabs admin-shift-tabs" role="tablist">
+              <button id="admin-tab-morning" type="button" class="tab-btn active" data-shift="morning">Morning</button>
+              <button id="admin-tab-evening" type="button" class="tab-btn" data-shift="evening">Evening</button>
+            </div>
+            <div id="admin-queue-list" class="queue-list">
+              <p class="empty-state">No appointments yet.</p>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

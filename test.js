@@ -1,0 +1,114 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { createApp } = require('./server');
+
+function setupTestServer(fixedNowMinutes = 8 * 60) {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'clinic-test-'));
+  const dataPath = path.join(tmpDir, 'clinic.json');
+  const { server } = createApp({
+    dataPath,
+    nowProvider: () => fixedNowMinutes,
+  });
+  return { server, tmpDir };
+}
+
+async function requestJson(baseUrl, route, options = {}) {
+  const res = await fetch(`${baseUrl}${route}`, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(options.headers || {}),
+    },
+  });
+  const body = await res.json();
+  return { status: res.status, body };
+}
+
+test('morning and evening shifts have separate queues, 10-min approx times, and independent admin shift control', async () => {
+  const { server, tmpDir } = setupTestServer(8 * 60);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    // 1. Book 2 Morning patients and 2 Evening patients
+    const m1 = await requestJson(baseUrl, '/api/appointments', {
+      method: 'POST',
+      body: JSON.stringify({ shift: 'morning', name: 'Alice', phone: '9876543210' }),
+    });
+    assert.equal(m1.status, 201);
+    assert.equal(m1.body.appointment.queueNumber, 1);
+    assert.equal(m1.body.appointment.approxTime, '9:00 AM');
+
+    const m2 = await requestJson(baseUrl, '/api/appointments', {
+      method: 'POST',
+      body: JSON.stringify({ shift: 'morning', name: 'Bob', phone: '9876543211' }),
+    });
+    assert.equal(m2.status, 201);
+    assert.equal(m2.body.appointment.queueNumber, 2);
+    assert.equal(m2.body.appointment.approxTime, '9:10 AM');
+
+    const e1 = await requestJson(baseUrl, '/api/appointments', {
+      method: 'POST',
+      body: JSON.stringify({ shift: 'evening', name: 'Charlie', phone: '9876543212' }),
+    });
+    assert.equal(e1.status, 201);
+    assert.equal(e1.body.appointment.queueNumber, 1);
+    assert.equal(e1.body.appointment.approxTime, '5:00 PM');
+
+    const e2 = await requestJson(baseUrl, '/api/appointments', {
+      method: 'POST',
+      body: JSON.stringify({ shift: 'evening', name: 'Diana', phone: '9876543213' }),
+    });
+    assert.equal(e2.status, 201);
+    assert.equal(e2.body.appointment.queueNumber, 2);
+    assert.equal(e2.body.appointment.approxTime, '5:10 PM');
+
+    // 2. Unauthorized admin shift update fails
+    const unauth = await requestJson(baseUrl, '/api/admin/shift', {
+      method: 'PUT',
+      body: JSON.stringify({ shifts: { evening: { start: '18:00', end: '22:00' } } }),
+    });
+    assert.equal(unauth.status, 401);
+
+    // 3. Admin changes Evening start to 18:00 (6:00 PM) and Morning stays 09:00
+    const shiftUpdate = await requestJson(baseUrl, '/api/admin/shift', {
+      method: 'PUT',
+      headers: { 'x-admin-pin': '1234' },
+      body: JSON.stringify({
+        slotMinutes: 10,
+        shifts: {
+          morning: { start: '09:00', end: '13:00', enabled: true },
+          evening: { start: '18:00', end: '22:00', enabled: true },
+        },
+      }),
+    });
+    assert.equal(shiftUpdate.status, 200);
+    assert.equal(shiftUpdate.body.shifts.morning.appointments[0].approxTime, '9:00 AM');
+    assert.equal(shiftUpdate.body.shifts.evening.appointments[0].approxTime, '6:00 PM');
+    assert.equal(shiftUpdate.body.shifts.evening.appointments[1].approxTime, '6:10 PM');
+
+    // 4. Call Next on Evening shift does not affect Morning shift
+    const nextEvening = await requestJson(baseUrl, '/api/admin/queue/next', {
+      method: 'POST',
+      headers: { 'x-admin-pin': '1234' },
+      body: JSON.stringify({ shift: 'evening' }),
+    });
+    assert.equal(nextEvening.status, 200);
+    assert.equal(nextEvening.body.shifts.evening.summary.nowServingQueueNumber, 1);
+    assert.equal(nextEvening.body.shifts.morning.summary.nowServingQueueNumber, null);
+
+    // 5. Lookup by phone
+    const lookup = await requestJson(baseUrl, '/api/appointments/lookup?phone=9876543213');
+    assert.equal(lookup.status, 200);
+    assert.equal(lookup.body.appointments.length, 1);
+    assert.equal(lookup.body.appointments[0].shift, 'evening');
+    assert.equal(lookup.body.appointments[0].queueNumber, 2);
+  } finally {
+    server.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

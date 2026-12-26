@@ -1,0 +1,13 @@
+{
+  "name": "hospital-queue-appointment",
+  "version": "1.0.0",
+  "description": "Simple single-doctor queue-based hospital appointment system with 10-minute tentative time calculation and admin shift control.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
