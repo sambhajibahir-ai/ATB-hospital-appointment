@@ -647,15 +647,23 @@ body {
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px 14px;
+}
+
+.atb-footer-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
 }
 
 .atb-footer-brand {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
 }
 
 .atb-footer-logo {
@@ -669,8 +677,16 @@ body {
   color: var(--text);
 }
 
-.link-btn {
+.atb-footer-tagline {
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.atb-inquiry-link {
   text-decoration: none;
+  color: var(--primary);
+  border-color: var(--primary);
+  white-space: nowrap;
 }
 
 @media (max-width: 760px) {
