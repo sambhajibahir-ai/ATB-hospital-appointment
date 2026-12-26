@@ -10,13 +10,7 @@
   <div class="app-shell">
     <header class="topbar">
       <div class="brand">
-        <div class="brand-mark atb-logo" aria-label="ATB Software">
-          <svg viewBox="0 0 36 36" width="24" height="24" fill="none" aria-hidden="true">
-            <rect x="15" y="4" width="6" height="28" rx="2" fill="currentColor" opacity="0.28"/>
-            <rect x="4" y="15" width="28" height="6" rx="2" fill="currentColor" opacity="0.28"/>
-            <text x="18" y="22" text-anchor="middle" fill="currentColor" font-size="11" font-weight="800" font-family="system-ui, sans-serif">ATB</text>
-          </svg>
-        </div>
+        <div class="brand-mark" aria-hidden="true">+</div>
         <div>
           <h1 id="doctor-name">Dr. Verma</h1>
           <p id="doctor-meta" class="muted">General Physician</p>
@@ -252,33 +246,17 @@
       </div>
     </main>
 
-    <footer class="atb-footer">
-      <div class="atb-footer-row">
-        <span class="muted small">Powered by <strong>ATB Software</strong></span>
-        <button id="atb-open-lead-btn" type="button" class="link-btn">Inquiry</button>
+    <footer class="atb-footer-bar">
+      <div class="atb-footer-brand">
+        <span class="atb-footer-logo" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="22" height="22" fill="none">
+            <rect width="28" height="28" rx="7" fill="#0f766e"/>
+            <text x="14" y="18" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="800" font-family="system-ui, sans-serif">ATB</text>
+          </svg>
+        </span>
+        <span class="atb-footer-name">ATB Software</span>
       </div>
-
-      <form id="atb-lead-form" class="atb-lead-form" hidden>
-        <div class="form-row">
-          <label class="field">
-            <span>Your Name</span>
-            <input id="atb-lead-name" type="text" placeholder="e.g. Dr. Patel" required minlength="2" />
-          </label>
-          <label class="field">
-            <span>Clinic / Business (Optional)</span>
-            <input id="atb-lead-org" type="text" placeholder="e.g. City Care Clinic" />
-          </label>
-        </div>
-        <div class="atb-lead-submit-row">
-          <label class="field atb-contact-field">
-            <span>Phone or Email</span>
-            <input id="atb-lead-contact" type="text" placeholder="e.g. 9876543210 or email" required minlength="5" />
-          </label>
-          <button type="submit" class="btn btn-primary">Request Callback</button>
-        </div>
-        <p id="atb-lead-feedback" class="success-msg" hidden></p>
-        <p id="atb-lead-error" class="error-msg" hidden></p>
-      </form>
+      <a href="/inquiry.html" class="link-btn">Inquiry</a>
     </footer>
   </div>
 

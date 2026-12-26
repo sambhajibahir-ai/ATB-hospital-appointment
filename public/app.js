@@ -79,14 +79,6 @@ const els = {
   callNextBtn: document.getElementById('call-next-btn'),
   resetQueueBtn: document.getElementById('reset-queue-btn'),
   adminQueueList: document.getElementById('admin-queue-list'),
-
-  atbOpenLeadBtn: document.getElementById('atb-open-lead-btn'),
-  atbLeadForm: document.getElementById('atb-lead-form'),
-  atbLeadName: document.getElementById('atb-lead-name'),
-  atbLeadOrg: document.getElementById('atb-lead-org'),
-  atbLeadContact: document.getElementById('atb-lead-contact'),
-  atbLeadFeedback: document.getElementById('atb-lead-feedback'),
-  atbLeadError: document.getElementById('atb-lead-error'),
 };
 
 function escapeHtml(str) {
@@ -545,37 +537,6 @@ els.adminQueueList.addEventListener('click', async (e) => {
     renderAdminView(data);
   } catch (err) {
     alert(err.message);
-  }
-});
-
-els.atbOpenLeadBtn.addEventListener('click', () => {
-  const isHidden = els.atbLeadForm.hidden;
-  els.atbLeadForm.hidden = !isHidden;
-  els.atbOpenLeadBtn.textContent = isHidden ? 'Close' : 'Inquiry';
-  if (isHidden) {
-    els.atbLeadForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }
-});
-
-els.atbLeadForm.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  els.atbLeadFeedback.hidden = true;
-  els.atbLeadError.hidden = true;
-  try {
-    await api('/api/leads', {
-      method: 'POST',
-      body: JSON.stringify({
-        name: els.atbLeadName.value,
-        organization: els.atbLeadOrg.value,
-        contact: els.atbLeadContact.value,
-      }),
-    });
-    els.atbLeadForm.reset();
-    els.atbLeadFeedback.textContent = 'Thank you! ATB Software will reach out to you shortly.';
-    els.atbLeadFeedback.hidden = false;
-  } catch (err) {
-    els.atbLeadError.textContent = err.message;
-    els.atbLeadError.hidden = false;
   }
 });
 

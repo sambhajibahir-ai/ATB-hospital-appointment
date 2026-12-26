@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ATB Software — Inquiry</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="24" height="24" fill="none">
+            <text x="14" y="18" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="800" font-family="system-ui, sans-serif">ATB</text>
+          </svg>
+        </div>
+        <div>
+          <h1>ATB Software</h1>
+          <p class="muted">Simple, reliable software for clinics &amp; local businesses</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <a href="/" class="btn btn-ghost btn-sm" style="text-decoration:none;">← Back to Clinic</a>
+      </div>
+    </header>
+
+    <main>
+      <section class="card narrow-card" style="margin-top: 8px;">
+        <h2>Request a Custom App</h2>
+        <p class="muted small">Interested in a queue &amp; appointment system for your clinic or business? Share your details below.</p>
+
+        <form id="inquiry-form" class="form-stack">
+          <label class="field">
+            <span>Your Name</span>
+            <input id="lead-name" type="text" placeholder="e.g. Dr. Patel" required minlength="2" autocomplete="name" />
+          </label>
+          <label class="field">
+            <span>Clinic / Business Name (Optional)</span>
+            <input id="lead-org" type="text" placeholder="e.g. City Care Clinic" />
+          </label>
+          <label class="field">
+            <span>Phone or Email</span>
+            <input id="lead-contact" type="text" placeholder="e.g. 9876543210 or email" required minlength="5" />
+          </label>
+          <button type="submit" class="btn btn-primary">Send Inquiry</button>
+        </form>
+        <p id="lead-feedback" class="success-msg" hidden></p>
+        <p id="lead-error" class="error-msg" hidden></p>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const form = document.getElementById('inquiry-form');
+    const feedback = document.getElementById('lead-feedback');
+    const errEl = document.getElementById('lead-error');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      feedback.hidden = true;
+      errEl.hidden = true;
+      try {
+        const res = await fetch('/api/leads', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: document.getElementById('lead-name').value,
+            organization: document.getElementById('lead-org').value,
+            contact: document.getElementById('lead-contact').value,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Failed to submit inquiry.');
+        form.reset();
+        feedback.textContent = 'Thank you! ATB Software will reach out to you shortly.';
+        feedback.hidden = false;
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.hidden = false;
+      }
+    });
+  </script>
+</body>
+</html>
