@@ -397,6 +397,49 @@ body {
   color: var(--danger);
 }
 
+.btn-warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.hold-banner {
+  background: var(--warn-soft);
+  border: 1px solid #f59e0b;
+  color: #92400e;
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  font-size: 0.88rem;
+  margin-bottom: 14px;
+}
+
+.timing-control-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  margin-bottom: 12px;
+}
+
+.timing-control-info {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.timing-badge {
+  font-size: 0.82rem;
+  color: var(--primary);
+}
+
+.timing-badge.is-hold {
+  color: var(--warn);
+}
+
 .btn-group {
   display: flex;
   gap: 8px;

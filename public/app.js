@@ -21,6 +21,7 @@ const els = {
   patientShiftEvening: document.getElementById('patient-shift-evening'),
   morningTimeLabel: document.getElementById('morning-time-label'),
   eveningTimeLabel: document.getElementById('evening-time-label'),
+  patientHoldBanner: document.getElementById('patient-hold-banner'),
   queueShiftHeading: document.getElementById('queue-shift-heading'),
 
   statNowServing: document.getElementById('stat-now-serving'),
@@ -70,6 +71,11 @@ const els = {
 
   adminTabMorning: document.getElementById('admin-tab-morning'),
   adminTabEvening: document.getElementById('admin-tab-evening'),
+  adminTimingBadge: document.getElementById('admin-timing-badge'),
+  reduceTimeBtn: document.getElementById('reduce-time-btn'),
+  addTimeBtn: document.getElementById('add-time-btn'),
+  resetOffsetBtn: document.getElementById('reset-offset-btn'),
+  holdTimingBtn: document.getElementById('hold-timing-btn'),
   callNextBtn: document.getElementById('call-next-btn'),
   resetQueueBtn: document.getElementById('reset-queue-btn'),
   adminQueueList: document.getElementById('admin-queue-list'),
@@ -168,6 +174,7 @@ function renderPatientView(data) {
   const s = shiftData.summary;
 
   els.queueShiftHeading.textContent = shiftCfg.label;
+  els.patientHoldBanner.hidden = !shiftCfg.hold;
   els.statNowServing.textContent = s.nowServingQueueNumber ? `#${s.nowServingQueueNumber}` : '—';
   els.statWaiting.textContent = String(s.waitingCount);
   els.statNextQueue.textContent = `#${s.nextQueueNumber}`;
@@ -255,6 +262,25 @@ function renderAdminView(data) {
     els.adminSlotMins.value = data.doctor.slotMinutes;
     els.adminClinicStatus.value = data.doctor.status;
   }
+
+  const shiftCfg = data.doctor.shifts[state.adminShift];
+  const offset = shiftCfg.offsetMinutes || 0;
+  const isHold = Boolean(shiftCfg.hold);
+
+  if (isHold) {
+    els.adminTimingBadge.textContent = offset !== 0
+      ? `ON HOLD (${offset > 0 ? '+' : ''}${offset}m)`
+      : 'ON HOLD';
+    els.adminTimingBadge.className = 'timing-badge is-hold';
+    els.holdTimingBtn.textContent = 'Resume Timing';
+  } else {
+    els.adminTimingBadge.textContent = offset === 0
+      ? 'On Schedule'
+      : `${offset > 0 ? '+' : ''}${offset} min`;
+    els.adminTimingBadge.className = 'timing-badge';
+    els.holdTimingBtn.textContent = 'Hold Timing';
+  }
+  els.resetOffsetBtn.hidden = offset === 0;
 
   const list = data.shifts[state.adminShift].appointments;
   if (list.length === 0) {
@@ -459,6 +485,27 @@ els.callNextBtn.addEventListener('click', async () => {
   } catch (err) {
     alert(err.message);
   }
+});
+
+async function updateLiveTiming(payload) {
+  try {
+    const data = await api('/api/admin/queue/timing', {
+      method: 'POST',
+      body: JSON.stringify({ shift: state.adminShift, ...payload }),
+    });
+    state.adminData = data;
+    renderAdminView(data);
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+els.reduceTimeBtn.addEventListener('click', () => updateLiveTiming({ deltaMinutes: -5 }));
+els.addTimeBtn.addEventListener('click', () => updateLiveTiming({ deltaMinutes: 5 }));
+els.resetOffsetBtn.addEventListener('click', () => updateLiveTiming({ resetOffset: true }));
+els.holdTimingBtn.addEventListener('click', () => {
+  const currentlyHeld = Boolean(state.adminData?.doctor?.shifts?.[state.adminShift]?.hold);
+  updateLiveTiming({ hold: !currentlyHeld });
 });
 
 els.resetQueueBtn.addEventListener('click', async () => {

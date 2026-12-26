@@ -107,6 +107,33 @@ test('morning and evening shifts have separate queues, 10-min approx times, and 
     assert.equal(lookup.body.appointments.length, 1);
     assert.equal(lookup.body.appointments[0].shift, 'evening');
     assert.equal(lookup.body.appointments[0].queueNumber, 2);
+
+    // 6. Reduce timing by 5 mins on Morning shift (Bob moves from 9:10 AM to 9:05 AM)
+    const reduced = await requestJson(baseUrl, '/api/admin/queue/timing', {
+      method: 'POST',
+      headers: { 'x-admin-pin': '1234' },
+      body: JSON.stringify({ shift: 'morning', deltaMinutes: -5 }),
+    });
+    assert.equal(reduced.status, 200);
+    assert.equal(reduced.body.doctor.shifts.morning.offsetMinutes, -5);
+    assert.equal(reduced.body.shifts.morning.appointments[1].approxTime, '9:05 AM');
+
+    // 7. Hold timing on Morning shift, then Call Next auto-resumes hold
+    const held = await requestJson(baseUrl, '/api/admin/queue/timing', {
+      method: 'POST',
+      headers: { 'x-admin-pin': '1234' },
+      body: JSON.stringify({ shift: 'morning', hold: true }),
+    });
+    assert.equal(held.status, 200);
+    assert.equal(held.body.doctor.shifts.morning.hold, true);
+
+    const resumed = await requestJson(baseUrl, '/api/admin/queue/next', {
+      method: 'POST',
+      headers: { 'x-admin-pin': '1234' },
+      body: JSON.stringify({ shift: 'morning' }),
+    });
+    assert.equal(resumed.status, 200);
+    assert.equal(resumed.body.doctor.shifts.morning.hold, false);
   } finally {
     server.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });

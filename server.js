@@ -63,12 +63,16 @@ function createDefaultState() {
           start: '09:00',
           end: '13:00',
           enabled: true,
+          offsetMinutes: 0,
+          hold: false,
         },
         evening: {
           label: 'Evening',
           start: '17:00',
           end: '21:00',
           enabled: true,
+          offsetMinutes: 0,
+          hold: false,
         },
       },
     },
@@ -123,12 +127,16 @@ function normalizeState(parsed) {
           start: morningStart,
           end: morningEnd,
           enabled: parsedShifts.morning?.enabled !== undefined ? Boolean(parsedShifts.morning.enabled) : true,
+          offsetMinutes: Number.isFinite(Number(parsedShifts.morning?.offsetMinutes)) ? Number(parsedShifts.morning.offsetMinutes) : 0,
+          hold: Boolean(parsedShifts.morning?.hold),
         },
         evening: {
           label: 'Evening',
           start: eveningStart,
           end: eveningEnd,
           enabled: parsedShifts.evening?.enabled !== undefined ? Boolean(parsedShifts.evening.enabled) : true,
+          offsetMinutes: Number.isFinite(Number(parsedShifts.evening?.offsetMinutes)) ? Number(parsedShifts.evening.offsetMinutes) : 0,
+          hold: Boolean(parsedShifts.evening?.hold),
         },
       },
     },
@@ -142,15 +150,18 @@ function computeShiftDetails(state, shiftKey, nowMinutes) {
   const shiftStartMin = parseTimeToMinutes(shiftCfg.start) ?? (shiftKey === 'morning' ? 9 * 60 : 17 * 60);
   const shiftEndMin = parseTimeToMinutes(shiftCfg.end) ?? (shiftKey === 'morning' ? 13 * 60 : 21 * 60);
   const slotMinutes = Number(state.doctor.slotMinutes) > 0 ? Number(state.doctor.slotMinutes) : 10;
+  const offsetMinutes = Number.isFinite(Number(shiftCfg.offsetMinutes)) ? Number(shiftCfg.offsetMinutes) : 0;
+  const hold = Boolean(shiftCfg.hold);
 
-  const anchorMin = Math.max(shiftStartMin, nowMinutes);
+  const baseAnchorMin = Math.max(shiftStartMin, nowMinutes);
+  const anchorMin = Math.max(nowMinutes, baseAnchorMin + offsetMinutes);
   let activeOffset = 0;
 
   const shiftAppointments = state.appointments
     .filter((a) => a.shift === shiftKey)
     .map((appt) => {
       if (appt.status === 'serving') {
-        const approxMin = anchorMin + activeOffset * slotMinutes;
+        const approxMin = baseAnchorMin;
         activeOffset += 1;
         return {
           ...appt,
@@ -161,7 +172,8 @@ function computeShiftDetails(state, shiftKey, nowMinutes) {
         };
       }
       if (appt.status === 'waiting') {
-        const approxMin = anchorMin + activeOffset * slotMinutes;
+        const rawMin = anchorMin + activeOffset * slotMinutes;
+        const approxMin = Math.max(nowMinutes, rawMin);
         const waitMin = Math.max(0, approxMin - nowMinutes);
         activeOffset += 1;
         return {
@@ -181,7 +193,7 @@ function computeShiftDetails(state, shiftKey, nowMinutes) {
       };
     });
 
-  const nextApproxMin = anchorMin + activeOffset * slotMinutes;
+  const nextApproxMin = Math.max(nowMinutes, anchorMin + activeOffset * slotMinutes);
   const servingAppt = shiftAppointments.find((a) => a.status === 'serving') || null;
   const waitingCount = shiftAppointments.filter((a) => a.status === 'waiting').length;
   const doneCount = shiftAppointments.filter((a) => a.status === 'done').length;
@@ -195,6 +207,8 @@ function computeShiftDetails(state, shiftKey, nowMinutes) {
       startFormatted: formatMinutesTo12h(shiftStartMin),
       endFormatted: formatMinutesTo12h(shiftEndMin),
       enabled: shiftCfg.enabled,
+      offsetMinutes,
+      hold,
     },
     summary: {
       nowServingQueueNumber: servingAppt ? servingAppt.queueNumber : null,
@@ -539,6 +553,38 @@ function createApp(options = {}) {
       if (nextWaiting) {
         nextWaiting.status = 'serving';
       }
+      state.doctor.shifts[shift].hold = false;
+      saveState(state);
+      return sendJson(res, 200, computeQueueDetails(state, nowProvider()));
+    }
+
+    if (pathname === '/api/admin/queue/timing' && req.method === 'POST') {
+      if (!isAdminAuthorized(req)) {
+        return sendJson(res, 401, { error: 'Unauthorized.' });
+      }
+      let body = {};
+      try {
+        body = await readJsonBody(req);
+      } catch (err) {
+        return sendJson(res, 400, { error: err.message });
+      }
+      const shift = SHIFTS.includes(body.shift) ? body.shift : 'morning';
+      const shiftCfg = state.doctor.shifts[shift];
+
+      if (body.deltaMinutes !== undefined) {
+        const delta = Number(body.deltaMinutes);
+        if (!Number.isFinite(delta) || delta < -120 || delta > 120) {
+          return sendJson(res, 400, { error: 'Invalid time adjustment.' });
+        }
+        shiftCfg.offsetMinutes = Math.max(-180, Math.min(180, (shiftCfg.offsetMinutes || 0) + Math.round(delta)));
+      }
+      if (body.resetOffset) {
+        shiftCfg.offsetMinutes = 0;
+      }
+      if (body.hold !== undefined) {
+        shiftCfg.hold = Boolean(body.hold);
+      }
+
       saveState(state);
       return sendJson(res, 200, computeQueueDetails(state, nowProvider()));
     }

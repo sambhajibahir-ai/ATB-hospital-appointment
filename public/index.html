@@ -38,6 +38,10 @@
         </button>
       </div>
 
+      <div id="patient-hold-banner" class="hold-banner" hidden>
+        <strong>Timing On Hold:</strong> Current consultation is taking extra time. Your queue position is saved and times will resume shortly.
+      </div>
+
       <section class="stats-grid" aria-label="Live Queue Summary">
         <div class="stat-card highlight">
           <span class="stat-label">With Doctor Now</span>
@@ -221,6 +225,18 @@
             <div class="tabs admin-shift-tabs" role="tablist">
               <button id="admin-tab-morning" type="button" class="tab-btn active" data-shift="morning">Morning</button>
               <button id="admin-tab-evening" type="button" class="tab-btn" data-shift="evening">Evening</button>
+            </div>
+            <div class="timing-control-bar">
+              <div class="timing-control-info">
+                <span class="muted small">Live Timing:</span>
+                <strong id="admin-timing-badge" class="timing-badge">On Schedule</strong>
+              </div>
+              <div class="btn-group">
+                <button id="reduce-time-btn" type="button" class="btn btn-ghost btn-sm" title="Reduce waiting time by 5 minutes">-5 min</button>
+                <button id="add-time-btn" type="button" class="btn btn-ghost btn-sm" title="Add 5 minutes to waiting times">+5 min</button>
+                <button id="reset-offset-btn" type="button" class="btn btn-ghost btn-sm" hidden>0m</button>
+                <button id="hold-timing-btn" type="button" class="btn btn-warn btn-sm">Hold Timing</button>
+              </div>
             </div>
             <div id="admin-queue-list" class="queue-list">
               <p class="empty-state">No appointments yet.</p>
