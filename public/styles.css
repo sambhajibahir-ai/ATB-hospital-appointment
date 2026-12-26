@@ -138,22 +138,24 @@ body {
 }
 
 .shift-pill {
-  border: 1px solid var(--border);
+  border: 2px solid var(--border);
   background: var(--surface);
   border-radius: var(--radius);
   padding: 10px 14px;
   text-align: left;
   cursor: pointer;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px 10px;
   font-family: inherit;
   box-shadow: var(--shadow);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .shift-pill.active {
-  border: 2px solid var(--primary);
+  border-color: var(--primary);
   background: var(--primary-soft);
 }
 
@@ -161,12 +163,14 @@ body {
   font-weight: 700;
   font-size: 0.95rem;
   color: var(--text);
+  white-space: nowrap;
 }
 
 .shift-pill-time {
   font-size: 0.84rem;
   color: var(--muted);
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .shift-pill.active .shift-pill-time {
@@ -189,11 +193,21 @@ body {
   cursor: pointer;
   font-weight: 600;
   font-size: 0.9rem;
+  background: #fff;
+}
+
+.shift-radio:has(input:checked) {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
 }
 
 .shift-radio input {
-  width: auto;
+  width: 16px;
+  height: 16px;
   margin: 0;
+  padding: 0;
+  flex-shrink: 0;
   accent-color: var(--primary);
 }
 
@@ -337,7 +351,7 @@ body {
   font-weight: 600;
 }
 
-.field input,
+.field input:not([type="radio"]):not([type="checkbox"]),
 .field select,
 .lookup-inline input {
   width: 100%;
@@ -350,7 +364,7 @@ body {
   background: #fff;
 }
 
-.field input:focus,
+.field input:not([type="radio"]):not([type="checkbox"]):focus,
 .field select:focus,
 .lookup-inline input:focus {
   outline: 2px solid rgba(15, 118, 110, 0.2);
