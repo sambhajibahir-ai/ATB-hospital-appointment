@@ -52,7 +52,7 @@ function getCurrentMinutesOfDay() {
 function createDefaultState() {
   return {
     doctor: {
-      name: 'Dr. Sharma',
+      name: 'Dr. Verma',
       specialty: 'General Physician',
       slotMinutes: 10,
       status: 'open',
