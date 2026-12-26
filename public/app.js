@@ -79,6 +79,16 @@ const els = {
   callNextBtn: document.getElementById('call-next-btn'),
   resetQueueBtn: document.getElementById('reset-queue-btn'),
   adminQueueList: document.getElementById('admin-queue-list'),
+  adminLeadsCount: document.getElementById('admin-leads-count'),
+  adminLeadsList: document.getElementById('admin-leads-list'),
+
+  atbOpenLeadBtn: document.getElementById('atb-open-lead-btn'),
+  atbLeadForm: document.getElementById('atb-lead-form'),
+  atbLeadName: document.getElementById('atb-lead-name'),
+  atbLeadOrg: document.getElementById('atb-lead-org'),
+  atbLeadContact: document.getElementById('atb-lead-contact'),
+  atbLeadFeedback: document.getElementById('atb-lead-feedback'),
+  atbLeadError: document.getElementById('atb-lead-error'),
 };
 
 function escapeHtml(str) {
@@ -330,9 +340,13 @@ async function loadAdminStatus() {
     return;
   }
   try {
-    const data = await api('/api/admin/status');
+    const [data, leadsRes] = await Promise.all([
+      api('/api/admin/status'),
+      api('/api/admin/leads').catch(() => ({ leads: [] })),
+    ]);
     state.adminData = data;
     renderAdminView(data);
+    renderAdminLeads(leadsRes.leads || []);
   } catch (err) {
     if (err.status === 401) {
       state.adminPin = '';
@@ -341,6 +355,27 @@ async function loadAdminStatus() {
       els.adminDashboard.hidden = true;
     }
   }
+}
+
+function renderAdminLeads(leads) {
+  els.adminLeadsCount.textContent = `${leads.length} ${leads.length === 1 ? 'lead' : 'leads'}`;
+  if (leads.length === 0) {
+    els.adminLeadsList.innerHTML = '<p class="empty-state">No inquiries yet.</p>';
+    return;
+  }
+  els.adminLeadsList.innerHTML = leads
+    .slice()
+    .reverse()
+    .map((l) => `
+      <div class="queue-item">
+        <div>
+          <div class="q-name">${escapeHtml(l.name)}${l.organization ? ` • ${escapeHtml(l.organization)}` : ''}</div>
+          <div class="q-sub">${escapeHtml(l.contact)}</div>
+        </div>
+        <span class="tag tag-waiting">${escapeHtml(new Date(l.createdAt).toLocaleDateString())}</span>
+      </div>
+    `)
+    .join('');
 }
 
 // Event Listeners
@@ -537,6 +572,37 @@ els.adminQueueList.addEventListener('click', async (e) => {
     renderAdminView(data);
   } catch (err) {
     alert(err.message);
+  }
+});
+
+els.atbOpenLeadBtn.addEventListener('click', () => {
+  const isHidden = els.atbLeadForm.hidden;
+  els.atbLeadForm.hidden = !isHidden;
+  els.atbOpenLeadBtn.textContent = isHidden ? 'Close' : 'Get This App';
+  if (isHidden) {
+    els.atbLeadForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+});
+
+els.atbLeadForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  els.atbLeadFeedback.hidden = true;
+  els.atbLeadError.hidden = true;
+  try {
+    await api('/api/leads', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: els.atbLeadName.value,
+        organization: els.atbLeadOrg.value,
+        contact: els.atbLeadContact.value,
+      }),
+    });
+    els.atbLeadForm.reset();
+    els.atbLeadFeedback.textContent = 'Thank you! ATB Software will reach out to you shortly.';
+    els.atbLeadFeedback.hidden = false;
+  } catch (err) {
+    els.atbLeadError.textContent = err.message;
+    els.atbLeadError.hidden = false;
   }
 });
 

@@ -134,6 +134,28 @@ test('morning and evening shifts have separate queues, 10-min approx times, and 
     });
     assert.equal(resumed.status, 200);
     assert.equal(resumed.body.doctor.shifts.morning.hold, false);
+
+    // 8. ATB Software lead capture and admin retrieval
+    const leadRes = await requestJson(baseUrl, '/api/leads', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: 'Dr. Patel',
+        organization: 'City Care Clinic',
+        contact: '9876500000',
+      }),
+    });
+    assert.equal(leadRes.status, 201);
+    assert.equal(leadRes.body.ok, true);
+
+    const adminLeadsUnauth = await requestJson(baseUrl, '/api/admin/leads');
+    assert.equal(adminLeadsUnauth.status, 401);
+
+    const adminLeads = await requestJson(baseUrl, '/api/admin/leads', {
+      headers: { 'x-admin-pin': '1234' },
+    });
+    assert.equal(adminLeads.status, 200);
+    assert.equal(adminLeads.body.leads.length, 1);
+    assert.equal(adminLeads.body.leads[0].name, 'Dr. Patel');
   } finally {
     server.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });

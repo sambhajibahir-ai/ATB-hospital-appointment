@@ -639,6 +639,70 @@ body {
   margin: 8px 0 0;
 }
 
+.leads-section {
+  margin-top: 16px;
+}
+
+.atb-footer {
+  margin-top: 24px;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.atb-footer-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.atb-brand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.atb-badge {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--primary);
+  background: var(--primary-soft);
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.atb-lead-form {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.atb-lead-submit-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.atb-contact-field {
+  flex: 1;
+}
+
+@media (max-width: 640px) {
+  .atb-lead-submit-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
 @media (max-width: 760px) {
   .two-col,
   .form-row {

@@ -7,6 +7,9 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 const DEFAULT_DATA_PATH = process.env.VERCEL
   ? path.join('/tmp', 'clinic.json')
   : path.join(__dirname, 'data', 'clinic.json');
+const DEFAULT_LEADS_PATH = process.env.VERCEL
+  ? path.join('/tmp', 'leads.json')
+  : path.join(__dirname, 'data', 'leads.json');
 const SHIFTS = ['morning', 'evening'];
 
 function getTodayDateString() {
@@ -299,6 +302,7 @@ function getContentType(filePath) {
 
 function createApp(options = {}) {
   const dataPath = options.dataPath || DEFAULT_DATA_PATH;
+  const leadsPath = options.leadsPath || path.join(path.dirname(dataPath), 'leads.json');
   const nowProvider = options.nowProvider || getCurrentMinutesOfDay;
 
   function loadState() {
@@ -320,7 +324,25 @@ function createApp(options = {}) {
     fs.writeFileSync(dataPath, JSON.stringify(state, null, 2), 'utf8');
   }
 
+  function loadLeads() {
+    try {
+      if (fs.existsSync(leadsPath)) {
+        const parsed = JSON.parse(fs.readFileSync(leadsPath, 'utf8'));
+        return Array.isArray(parsed) ? parsed : [];
+      }
+    } catch {
+      // Fall back to empty list
+    }
+    return [];
+  }
+
+  function saveLeads(leads) {
+    fs.mkdirSync(path.dirname(leadsPath), { recursive: true });
+    fs.writeFileSync(leadsPath, JSON.stringify(leads, null, 2), 'utf8');
+  }
+
   let state = loadState();
+  let leads = loadLeads();
 
   function isAdminAuthorized(req, bodyPin) {
     const headerPin = req.headers['x-admin-pin'];
@@ -448,6 +470,45 @@ function createApp(options = {}) {
         appointments: matches,
         doctor: details.doctor,
       });
+    }
+
+    if (pathname === '/api/leads' && req.method === 'POST') {
+      let body;
+      try {
+        body = await readJsonBody(req);
+      } catch (err) {
+        return sendJson(res, 400, { error: err.message });
+      }
+
+      const name = typeof body.name === 'string' ? body.name.trim() : '';
+      const organization = typeof body.organization === 'string' ? body.organization.trim() : '';
+      const contact = typeof body.contact === 'string' ? body.contact.trim() : '';
+
+      if (!name || name.length < 2) {
+        return sendJson(res, 400, { error: 'Please enter your name.' });
+      }
+      if (!contact || contact.length < 5) {
+        return sendJson(res, 400, { error: 'Please enter a valid phone number or email.' });
+      }
+
+      const lead = {
+        id: crypto.randomUUID(),
+        name,
+        organization,
+        contact,
+        source: 'clinic-queue-app',
+        createdAt: new Date().toISOString(),
+      };
+      leads.push(lead);
+      saveLeads(leads);
+      return sendJson(res, 201, { ok: true, lead });
+    }
+
+    if (pathname === '/api/admin/leads' && req.method === 'GET') {
+      if (!isAdminAuthorized(req)) {
+        return sendJson(res, 401, { error: 'Unauthorized.' });
+      }
+      return sendJson(res, 200, { leads });
     }
 
     if (pathname === '/api/admin/login' && req.method === 'POST') {

@@ -243,8 +243,50 @@
             </div>
           </section>
         </div>
+
+        <section class="card leads-section">
+          <div class="card-header-row">
+            <h2>ATB Software Inquiries</h2>
+            <span id="admin-leads-count" class="muted small">0 leads</span>
+          </div>
+          <div id="admin-leads-list" class="queue-list">
+            <p class="empty-state">No inquiries yet.</p>
+          </div>
+        </section>
       </div>
     </main>
+
+    <footer class="atb-footer">
+      <div class="atb-footer-row">
+        <div class="atb-brand">
+          <span class="atb-badge">ATB Software</span>
+          <span class="muted small">Simple, reliable software for clinics &amp; local businesses.</span>
+        </div>
+        <button id="atb-open-lead-btn" type="button" class="btn btn-ghost btn-sm">Get This App</button>
+      </div>
+
+      <form id="atb-lead-form" class="atb-lead-form" hidden>
+        <div class="form-row">
+          <label class="field">
+            <span>Your Name</span>
+            <input id="atb-lead-name" type="text" placeholder="e.g. Dr. Patel" required minlength="2" />
+          </label>
+          <label class="field">
+            <span>Clinic / Business (Optional)</span>
+            <input id="atb-lead-org" type="text" placeholder="e.g. City Care Clinic" />
+          </label>
+        </div>
+        <div class="atb-lead-submit-row">
+          <label class="field atb-contact-field">
+            <span>Phone or Email</span>
+            <input id="atb-lead-contact" type="text" placeholder="e.g. 9876543210 or email" required minlength="5" />
+          </label>
+          <button type="submit" class="btn btn-primary">Request Callback</button>
+        </div>
+        <p id="atb-lead-feedback" class="success-msg" hidden></p>
+        <p id="atb-lead-error" class="error-msg" hidden></p>
+      </form>
+    </footer>
   </div>
 
   <script src="/app.js"></script>
