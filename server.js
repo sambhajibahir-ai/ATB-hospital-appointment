@@ -266,6 +266,16 @@ function sendJson(res, statusCode, payload) {
 }
 
 function readJsonBody(req) {
+  if (req.body !== undefined) {
+    if (typeof req.body === 'string') {
+      try {
+        return Promise.resolve(req.body ? JSON.parse(req.body) : {});
+      } catch {
+        return Promise.reject(new Error('Invalid JSON body'));
+      }
+    }
+    return Promise.resolve(req.body || {});
+  }
   return new Promise((resolve, reject) => {
     let raw = '';
     req.on('data', (chunk) => {
@@ -733,10 +743,18 @@ if (require.main === module) {
   });
 }
 
-module.exports = {
-  createApp,
-  computeQueueDetails,
-  parseTimeToMinutes,
-  formatMinutesTo12h,
-  formatMinutesTo24h,
-};
+let defaultHandler;
+function vercelHandler(req, res) {
+  if (!defaultHandler) {
+    defaultHandler = createApp().handleRequest;
+  }
+  return defaultHandler(req, res);
+}
+
+vercelHandler.createApp = createApp;
+vercelHandler.computeQueueDetails = computeQueueDetails;
+vercelHandler.parseTimeToMinutes = parseTimeToMinutes;
+vercelHandler.formatMinutesTo12h = formatMinutesTo12h;
+vercelHandler.formatMinutesTo24h = formatMinutesTo24h;
+
+module.exports = vercelHandler;
