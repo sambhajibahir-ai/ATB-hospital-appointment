@@ -378,6 +378,7 @@ els.bookingForm.addEventListener('submit', async (e) => {
     els.patientPhone.value = '';
     setPatientShift(shift);
     await loadPublicStatus();
+    els.myTicketBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   } catch (err) {
     els.bookingError.textContent = err.message;
     els.bookingError.hidden = false;

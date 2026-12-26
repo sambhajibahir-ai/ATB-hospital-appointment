@@ -641,9 +641,121 @@ body {
 
 @media (max-width: 760px) {
   .two-col,
-  .stats-grid,
-  .form-row,
-  .shift-bar {
+  .form-row {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .app-shell {
+    padding: 12px 12px 36px;
+  }
+
+  .topbar {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+
+  .topbar-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .tab-btn {
+    min-height: 40px;
+    padding: 8px 16px;
+  }
+
+  .shift-bar {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .shift-pill {
+    padding: 10px 11px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+
+  .stats-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .stats-grid .stat-card:last-child {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .stat-card {
+    padding: 11px 13px;
+  }
+
+  .stat-value {
+    font-size: 1.4rem;
+  }
+
+  .card {
+    padding: 15px 14px;
+  }
+
+  .field input:not([type="radio"]):not([type="checkbox"]),
+  .field select,
+  .lookup-inline input {
+    font-size: 16px;
+    min-height: 44px;
+  }
+
+  .btn {
+    min-height: 44px;
+  }
+
+  .btn-sm {
+    min-height: 38px;
+    padding: 7px 12px;
+  }
+
+  .shift-radio {
+    min-height: 44px;
+  }
+
+  .lookup-inline {
+    max-width: 100%;
+    width: 100%;
+  }
+
+  .lookup-inline input {
+    flex: 1;
+  }
+
+  .timing-control-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .timing-control-bar .btn-group {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .queue-item {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .q-right {
+    justify-content: flex-start;
+  }
+
+  .q-right .btn {
+    flex: 1;
   }
 }
