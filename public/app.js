@@ -98,7 +98,7 @@ async function api(url, options = {}) {
   if (state.adminPin) {
     headers['x-admin-pin'] = state.adminPin;
   }
-  const res = await fetch(url, { ...options, headers });
+  const res = await fetch(url, { cache: 'no-store', ...options, headers });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err = new Error(data.error || 'Request failed');

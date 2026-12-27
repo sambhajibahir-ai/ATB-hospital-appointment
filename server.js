@@ -59,7 +59,7 @@ function createDefaultState() {
       specialty: 'General Physician',
       slotMinutes: 10,
       status: 'open',
-      adminPin: '1234',
+      adminPin: process.env.ADMIN_PIN || 'Care@108',
       shifts: {
         morning: {
           label: 'Morning',
@@ -261,6 +261,7 @@ function sendJson(res, statusCode, payload) {
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
     'Content-Length': Buffer.byteLength(body),
+    'Cache-Control': 'no-store',
   });
   res.end(body);
 }

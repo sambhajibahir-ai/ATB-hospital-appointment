@@ -77,7 +77,7 @@ test('morning and evening shifts have separate queues, 10-min approx times, and 
     // 3. Admin changes Evening start to 18:00 (6:00 PM) and Morning stays 09:00
     const shiftUpdate = await requestJson(baseUrl, '/api/admin/shift', {
       method: 'PUT',
-      headers: { 'x-admin-pin': '1234' },
+      headers: { 'x-admin-pin': 'Care@108' },
       body: JSON.stringify({
         slotMinutes: 10,
         shifts: {
@@ -91,10 +91,26 @@ test('morning and evening shifts have separate queues, 10-min approx times, and 
     assert.equal(shiftUpdate.body.shifts.evening.appointments[0].approxTime, '6:00 PM');
     assert.equal(shiftUpdate.body.shifts.evening.appointments[1].approxTime, '6:10 PM');
 
+    // Verify Patient /api/status and Admin /api/admin/status return consistent data
+    const publicStatus = await requestJson(baseUrl, '/api/status');
+    const adminStatus = await requestJson(baseUrl, '/api/admin/status', {
+      headers: { 'x-admin-pin': 'Care@108' },
+    });
+    assert.equal(publicStatus.status, 200);
+    assert.equal(adminStatus.status, 200);
+    assert.deepEqual(publicStatus.body.doctor, adminStatus.body.doctor);
+    assert.deepEqual(publicStatus.body.shifts.morning.summary, adminStatus.body.shifts.morning.summary);
+    assert.deepEqual(publicStatus.body.shifts.evening.summary, adminStatus.body.shifts.evening.summary);
+    assert.equal(
+      publicStatus.body.shifts.evening.appointments[0].approxTime,
+      adminStatus.body.shifts.evening.appointments[0].approxTime,
+    );
+    assert.equal(publicStatus.body.shifts.morning.appointments[0].phone, undefined);
+
     // 4. Call Next on Evening shift does not affect Morning shift
     const nextEvening = await requestJson(baseUrl, '/api/admin/queue/next', {
       method: 'POST',
-      headers: { 'x-admin-pin': '1234' },
+      headers: { 'x-admin-pin': 'Care@108' },
       body: JSON.stringify({ shift: 'evening' }),
     });
     assert.equal(nextEvening.status, 200);
@@ -111,7 +127,7 @@ test('morning and evening shifts have separate queues, 10-min approx times, and 
     // 6. Reduce timing by 5 mins on Morning shift (Bob moves from 9:10 AM to 9:05 AM)
     const reduced = await requestJson(baseUrl, '/api/admin/queue/timing', {
       method: 'POST',
-      headers: { 'x-admin-pin': '1234' },
+      headers: { 'x-admin-pin': 'Care@108' },
       body: JSON.stringify({ shift: 'morning', deltaMinutes: -5 }),
     });
     assert.equal(reduced.status, 200);
@@ -121,7 +137,7 @@ test('morning and evening shifts have separate queues, 10-min approx times, and 
     // 7. Hold timing on Morning shift, then Call Next auto-resumes hold
     const held = await requestJson(baseUrl, '/api/admin/queue/timing', {
       method: 'POST',
-      headers: { 'x-admin-pin': '1234' },
+      headers: { 'x-admin-pin': 'Care@108' },
       body: JSON.stringify({ shift: 'morning', hold: true }),
     });
     assert.equal(held.status, 200);
@@ -129,7 +145,7 @@ test('morning and evening shifts have separate queues, 10-min approx times, and 
 
     const resumed = await requestJson(baseUrl, '/api/admin/queue/next', {
       method: 'POST',
-      headers: { 'x-admin-pin': '1234' },
+      headers: { 'x-admin-pin': 'Care@108' },
       body: JSON.stringify({ shift: 'morning' }),
     });
     assert.equal(resumed.status, 200);
@@ -151,7 +167,7 @@ test('morning and evening shifts have separate queues, 10-min approx times, and 
     assert.equal(adminLeadsUnauth.status, 401);
 
     const adminLeads = await requestJson(baseUrl, '/api/admin/leads', {
-      headers: { 'x-admin-pin': '1234' },
+      headers: { 'x-admin-pin': 'Care@108' },
     });
     assert.equal(adminLeads.status, 200);
     assert.equal(adminLeads.body.leads.length, 1);
