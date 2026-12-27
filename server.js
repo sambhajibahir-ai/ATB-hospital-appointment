@@ -541,6 +541,19 @@ function createApp(options = {}) {
       return sendJson(res, 200, { ok: true });
     }
 
+    if (pathname === '/api/public/clinics' && req.method === 'GET') {
+      const tenants = await store.listTenants();
+      const clinics = tenants
+        .filter((t) => t.active)
+        .map((t) => ({
+          slug: t.slug,
+          doctorName: t.doctor.name,
+          specialty: t.doctor.specialty,
+          status: t.doctor.status,
+        }));
+      return sendJson(res, 200, { clinics });
+    }
+
     // Lead capture (shared across platform)
     if (pathname === '/api/leads' && req.method === 'POST') {
       let body;
@@ -973,7 +986,7 @@ function createApp(options = {}) {
     // Static files & tenant path fallback
     if (req.method === 'GET') {
       const cleanAliases = {
-        '/': '/index.html',
+        '/': '/landing.html',
         '/inquiry': '/inquiry.html',
         '/super-admin': '/super-admin.html',
       };

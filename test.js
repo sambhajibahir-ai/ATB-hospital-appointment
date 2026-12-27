@@ -305,16 +305,24 @@ test('integration: morning/evening queues, timing controls, consistency, validat
     const pausedStatus = await requestJson(baseUrl, '/api/t/dr-patel/status');
     assert.equal(pausedStatus.status, 403);
 
+    const publicClinics = await requestJson(baseUrl, '/api/public/clinics');
+    assert.equal(publicClinics.status, 200);
+    assert.equal(publicClinics.body.clinics.some((c) => c.slug === 'dr-verma'), true);
+    assert.equal(publicClinics.body.clinics.some((c) => c.slug === 'dr-patel'), false);
+
     // 9. Static UI & security checks
-    for (const staticPath of ['/', '/dr-patel', '/inquiry', '/inquiry.html', '/super-admin', '/super-admin.html', '/atb-logo.svg', '/styles.css', '/app.js']) {
+    for (const staticPath of ['/', '/dr-verma', '/dr-patel', '/inquiry', '/inquiry.html', '/super-admin', '/super-admin.html', '/atb-logo.svg', '/styles.css', '/app.js']) {
       const r = await fetch(`${baseUrl}${staticPath}`);
       assert.equal(r.status, 200, `Expected 200 for ${staticPath}`);
     }
 
-    const indexHtml = await (await fetch(`${baseUrl}/`)).text();
-    assert.equal(indexHtml.includes('1234'), false, 'Default PIN must not appear in UI');
-    assert.equal(indexHtml.includes('Care@108'), false, 'Admin password must not appear in UI');
-    assert.equal(indexHtml.includes('password-toggle'), true, 'Password eye toggle must exist');
+    const landingHtml = await (await fetch(`${baseUrl}/`)).text();
+    assert.equal(landingHtml.includes('Find Your Clinic'), true, 'Root / should serve ATB Care landing page');
+
+    const clinicHtml = await (await fetch(`${baseUrl}/dr-verma`)).text();
+    assert.equal(clinicHtml.includes('1234'), false, 'Default PIN must not appear in UI');
+    assert.equal(clinicHtml.includes('Care@108'), false, 'Admin password must not appear in UI');
+    assert.equal(clinicHtml.includes('password-toggle'), true, 'Password eye toggle must exist');
   } finally {
     server.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });

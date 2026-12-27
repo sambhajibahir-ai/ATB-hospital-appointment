@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ATB Care — Smart Clinic Queue &amp; Appointment System | ATB Software</title>
+  <meta name="description" content="Queue-based doctor appointment booking with automatic 10-minute timing, Morning & Evening shifts, and live Doctor Hold controls. Built by ATB Software." />
+  <meta name="author" content="ATB Software" />
+  <meta name="theme-color" content="#0f766e" />
+  <link rel="icon" type="image/svg+xml" href="/atb-logo.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="ATB Software" />
+  <meta property="og:title" content="ATB Care — Smart Clinic Queue &amp; Appointment System" />
+  <meta property="og:description" content="Simple queue-only booking for clinics and doctors. Zero clutter, live wait estimates, and full shift control." />
+  <meta property="og:url" content="https://care.atbsoftware.in/" />
+  <meta property="og:image" content="https://atbsoftware.in/og-image.png" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <a href="https://www.atbsoftware.in" target="_blank" rel="noopener noreferrer" aria-label="ATB Software" style="display:inline-flex;align-items:center;text-decoration:none;">
+          <img src="/atb-logo.svg" alt="ATB Software" width="38" height="38" />
+        </a>
+        <div>
+          <h1>ATB Care</h1>
+          <p class="muted">Smart Clinic Queue &amp; Appointment System</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <a href="/dr-verma" class="btn btn-ghost btn-sm" style="text-decoration:none;">Live Demo</a>
+        <a href="/inquiry" class="btn btn-primary btn-sm" style="text-decoration:none;">Get for Your Clinic</a>
+      </div>
+    </header>
+
+    <main>
+      <section class="card hero-card">
+        <span class="status-pill status-open">By ATB Software</span>
+        <h2 class="hero-title">Simple Queue Booking for Single-Doctor Clinics</h2>
+        <p class="muted">Patients book with just their Name &amp; Phone — no confusing time slots. Queue numbers and tentative 10-minute timings calculate automatically.</p>
+
+        <div class="feature-grid">
+          <div class="feature-item">
+            <strong>Queue-Only Booking</strong>
+            <span class="muted small">Minimal 2-field form. Instant token # and live estimated time.</span>
+          </div>
+          <div class="feature-item">
+            <strong>Morning &amp; Evening Shifts</strong>
+            <span class="muted small">Separate queues with independent shift start and end timings.</span>
+          </div>
+          <div class="feature-item">
+            <strong>Live Shift &amp; Hold Control</strong>
+            <span class="muted small">Reduce wait times (-5 min) or hold the queue when a patient takes longer.</span>
+          </div>
+        </div>
+
+        <div class="hero-actions">
+          <a href="/dr-verma" class="btn btn-primary" style="text-decoration:none;">Try Live Demo (Dr. Verma)</a>
+          <a href="/inquiry" class="btn btn-ghost" style="text-decoration:none;">Request App for Your Clinic →</a>
+        </div>
+      </section>
+
+      <section class="card" style="margin-top:16px;">
+        <div class="card-header-row">
+          <h2>Find Your Clinic</h2>
+          <div class="lookup-inline">
+            <input id="clinic-search" type="text" placeholder="Search doctor or clinic..." aria-label="Search clinics" />
+          </div>
+        </div>
+        <div id="clinics-directory" class="queue-list">
+          <p class="empty-state">Loading clinics...</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="atb-footer-bar">
+      <div class="atb-footer-left">
+        <a href="https://www.atbsoftware.in" target="_blank" rel="noopener noreferrer" class="atb-footer-brand" style="text-decoration:none;">
+          <span class="atb-footer-logo">
+            <img src="/atb-logo.svg" alt="ATB Software" width="24" height="24" />
+          </span>
+          <span class="atb-footer-name">ATB Software</span>
+        </a>
+        <span class="atb-footer-tagline">Custom websites, apps &amp; software solutions for your business.</span>
+      </div>
+      <a href="/inquiry" class="btn btn-ghost btn-sm atb-inquiry-link">Request App / Inquiry →</a>
+    </footer>
+  </div>
+
+  <script>
+    const listEl = document.getElementById('clinics-directory');
+    const searchEl = document.getElementById('clinic-search');
+    let allClinics = [];
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function renderClinics(filter = '') {
+      const q = filter.trim().toLowerCase();
+      const filtered = q
+        ? allClinics.filter((c) =>
+            c.doctorName.toLowerCase().includes(q) ||
+            c.specialty.toLowerCase().includes(q) ||
+            c.slug.toLowerCase().includes(q))
+        : allClinics;
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = '<p class="empty-state">No matching clinics found.</p>';
+        return;
+      }
+
+      listEl.innerHTML = filtered.map((c) => `
+        <a href="/${encodeURIComponent(c.slug)}" class="queue-item" style="text-decoration:none;color:inherit;">
+          <div>
+            <div class="q-name">${escapeHtml(c.doctorName)}</div>
+            <div class="q-sub">${escapeHtml(c.specialty)} • /${escapeHtml(c.slug)}</div>
+          </div>
+          <div class="q-right">
+            <span class="status-pill status-${escapeHtml(c.status)}">${escapeHtml(c.status)}</span>
+            <span class="btn btn-primary btn-sm">Book Queue →</span>
+          </div>
+        </a>
+      `).join('');
+    }
+
+    searchEl.addEventListener('input', (e) => renderClinics(e.target.value));
+
+    fetch('/api/public/clinics', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => {
+        allClinics = Array.isArray(d.clinics) ? d.clinics : [];
+        renderClinics();
+      })
+      .catch(() => {
+        listEl.innerHTML = '<p class="empty-state">Unable to load clinics right now.</p>';
+      });
+  </script>
+</body>
+</html>
