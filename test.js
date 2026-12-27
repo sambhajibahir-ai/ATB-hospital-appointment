@@ -306,7 +306,7 @@ test('integration: morning/evening queues, timing controls, consistency, validat
     assert.equal(pausedStatus.status, 403);
 
     // 9. Static UI & security checks
-    for (const staticPath of ['/', '/dr-patel', '/inquiry.html', '/super-admin.html', '/atb-logo.svg', '/styles.css', '/app.js']) {
+    for (const staticPath of ['/', '/dr-patel', '/inquiry', '/inquiry.html', '/super-admin', '/super-admin.html', '/atb-logo.svg', '/styles.css', '/app.js']) {
       const r = await fetch(`${baseUrl}${staticPath}`);
       assert.equal(r.status, 200, `Expected 200 for ${staticPath}`);
     }

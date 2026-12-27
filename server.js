@@ -972,7 +972,12 @@ function createApp(options = {}) {
 
     // Static files & tenant path fallback
     if (req.method === 'GET') {
-      const requestedPath = pathname === '/' ? '/index.html' : pathname;
+      const cleanAliases = {
+        '/': '/index.html',
+        '/inquiry': '/inquiry.html',
+        '/super-admin': '/super-admin.html',
+      };
+      const requestedPath = cleanAliases[pathname] || pathname;
       const safePath = path.normalize(requestedPath).replace(/^(\.\.[/\\])+/, '');
       const fullPath = path.join(PUBLIC_DIR, safePath);
       if (fullPath.startsWith(PUBLIC_DIR) && fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
