@@ -100,6 +100,7 @@
             name: document.getElementById('lead-name').value,
             organization: document.getElementById('lead-org').value,
             contact: document.getElementById('lead-contact').value,
+            sourceSlug: new URLSearchParams(window.location.search).get('from') || 'dr-verma',
           }),
         });
         const data = await res.json().catch(() => ({}));

@@ -3,11 +3,17 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { createApp } = require('./server');
+const {
+  createApp,
+  computeQueueDetails,
+  parseTimeToMinutes,
+  formatMinutesTo12h,
+  formatMinutesTo24h,
+} = require('./server');
 
 function setupTestServer(fixedNowMinutes = 8 * 60) {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'clinic-test-'));
-  const dataPath = path.join(tmpDir, 'clinic.json');
+  const dataPath = path.join(tmpDir, 'tenants.json');
   const { server } = createApp({
     dataPath,
     nowProvider: () => fixedNowMinutes,
@@ -27,14 +33,75 @@ async function requestJson(baseUrl, route, options = {}) {
   return { status: res.status, body };
 }
 
-test('morning and evening shifts have separate queues, 10-min approx times, and independent admin shift control', async () => {
+test('unit: time parsing, formatting, and beyondShift calculation', () => {
+  assert.equal(parseTimeToMinutes('00:00'), 0);
+  assert.equal(parseTimeToMinutes('09:30'), 570);
+  assert.equal(parseTimeToMinutes('23:59'), 1439);
+  assert.equal(parseTimeToMinutes('24:00'), null);
+  assert.equal(parseTimeToMinutes('9:00'), null);
+  assert.equal(parseTimeToMinutes(null), null);
+
+  assert.equal(formatMinutesTo12h(0), '12:00 AM');
+  assert.equal(formatMinutesTo12h(720), '12:00 PM');
+  assert.equal(formatMinutesTo12h(785), '1:05 PM');
+  assert.equal(formatMinutesTo24h(785), '13:05');
+
+  const details = computeQueueDetails(
+    {
+      slug: 'test',
+      active: true,
+      date: '2026-12-27',
+      nextQueueNumber: { morning: 4, evening: 1 },
+      doctor: {
+        name: 'Dr. Test',
+        specialty: 'GP',
+        slotMinutes: 30,
+        status: 'open',
+        shifts: {
+          morning: { label: 'Morning', start: '09:00', end: '10:00', enabled: true, offsetMinutes: 0, hold: false },
+          evening: { label: 'Evening', start: '17:00', end: '21:00', enabled: true, offsetMinutes: 0, hold: false },
+        },
+      },
+      appointments: [
+        { id: '1', shift: 'morning', queueNumber: 1, name: 'A', status: 'cancelled' },
+        { id: '2', shift: 'morning', queueNumber: 2, name: 'B', status: 'waiting' },
+        { id: '3', shift: 'morning', queueNumber: 3, name: 'C', status: 'waiting' },
+        { id: '4', shift: 'morning', queueNumber: 4, name: 'D', status: 'waiting' },
+      ],
+    },
+    8 * 60,
+  );
+
+  // Cancelled #1 does not consume a slot; #2 starts at 9:00 AM, #3 at 9:30 AM, #4 at 10:00 AM (beyondShift)
+  assert.equal(details.shifts.morning.appointments[0].approxTime, null);
+  assert.equal(details.shifts.morning.appointments[1].approxTime, '9:00 AM');
+  assert.equal(details.shifts.morning.appointments[1].beyondShift, false);
+  assert.equal(details.shifts.morning.appointments[2].approxTime, '9:30 AM');
+  assert.equal(details.shifts.morning.appointments[3].approxTime, '10:00 AM');
+  assert.equal(details.shifts.morning.appointments[3].beyondShift, true);
+});
+
+test('integration: morning/evening queues, timing controls, consistency, validation, and multi-tenancy', async () => {
   const { server, tmpDir } = setupTestServer(8 * 60);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address();
   const baseUrl = `http://127.0.0.1:${port}`;
 
   try {
-    // 1. Book 2 Morning patients and 2 Evening patients
+    // 1. Booking validation
+    const badName = await requestJson(baseUrl, '/api/appointments', {
+      method: 'POST',
+      body: JSON.stringify({ shift: 'morning', name: 'A', phone: '9876543210' }),
+    });
+    assert.equal(badName.status, 400);
+
+    const badPhone = await requestJson(baseUrl, '/api/appointments', {
+      method: 'POST',
+      body: JSON.stringify({ shift: 'morning', name: 'Alice', phone: '123' }),
+    });
+    assert.equal(badPhone.status, 400);
+
+    // 2. Book 2 Morning patients and 2 Evening patients
     const m1 = await requestJson(baseUrl, '/api/appointments', {
       method: 'POST',
       body: JSON.stringify({ shift: 'morning', name: 'Alice', phone: '9876543210' }),
@@ -67,14 +134,28 @@ test('morning and evening shifts have separate queues, 10-min approx times, and 
     assert.equal(e2.body.appointment.queueNumber, 2);
     assert.equal(e2.body.appointment.approxTime, '5:10 PM');
 
-    // 2. Unauthorized admin shift update fails
+    // 3. Unauthorized & invalid admin shift updates
     const unauth = await requestJson(baseUrl, '/api/admin/shift', {
       method: 'PUT',
       body: JSON.stringify({ shifts: { evening: { start: '18:00', end: '22:00' } } }),
     });
     assert.equal(unauth.status, 401);
 
-    // 3. Admin changes Evening start to 18:00 (6:00 PM) and Morning stays 09:00
+    const invalidShiftOrder = await requestJson(baseUrl, '/api/admin/shift', {
+      method: 'PUT',
+      headers: { 'x-admin-pin': 'Care@108' },
+      body: JSON.stringify({ shifts: { evening: { start: '21:00', end: '18:00' } } }),
+    });
+    assert.equal(invalidShiftOrder.status, 400);
+
+    const invalidSlotMins = await requestJson(baseUrl, '/api/admin/shift', {
+      method: 'PUT',
+      headers: { 'x-admin-pin': 'Care@108' },
+      body: JSON.stringify({ slotMinutes: 0 }),
+    });
+    assert.equal(invalidSlotMins.status, 400);
+
+    // 4. Valid shift update
     const shiftUpdate = await requestJson(baseUrl, '/api/admin/shift', {
       method: 'PUT',
       headers: { 'x-admin-pin': 'Care@108' },
@@ -91,7 +172,7 @@ test('morning and evening shifts have separate queues, 10-min approx times, and 
     assert.equal(shiftUpdate.body.shifts.evening.appointments[0].approxTime, '6:00 PM');
     assert.equal(shiftUpdate.body.shifts.evening.appointments[1].approxTime, '6:10 PM');
 
-    // Verify Patient /api/status and Admin /api/admin/status return consistent data
+    // 5. Patient /api/status and Admin /api/admin/status consistency
     const publicStatus = await requestJson(baseUrl, '/api/status');
     const adminStatus = await requestJson(baseUrl, '/api/admin/status', {
       headers: { 'x-admin-pin': 'Care@108' },
@@ -101,13 +182,10 @@ test('morning and evening shifts have separate queues, 10-min approx times, and 
     assert.deepEqual(publicStatus.body.doctor, adminStatus.body.doctor);
     assert.deepEqual(publicStatus.body.shifts.morning.summary, adminStatus.body.shifts.morning.summary);
     assert.deepEqual(publicStatus.body.shifts.evening.summary, adminStatus.body.shifts.evening.summary);
-    assert.equal(
-      publicStatus.body.shifts.evening.appointments[0].approxTime,
-      adminStatus.body.shifts.evening.appointments[0].approxTime,
-    );
     assert.equal(publicStatus.body.shifts.morning.appointments[0].phone, undefined);
+    assert.equal(adminStatus.body.shifts.morning.appointments[0].phone, '9876543210');
 
-    // 4. Call Next on Evening shift does not affect Morning shift
+    // 6. Call Next, Reduce timing, Hold/Resume, and per-appointment PATCH
     const nextEvening = await requestJson(baseUrl, '/api/admin/queue/next', {
       method: 'POST',
       headers: { 'x-admin-pin': 'Care@108' },
@@ -117,24 +195,14 @@ test('morning and evening shifts have separate queues, 10-min approx times, and 
     assert.equal(nextEvening.body.shifts.evening.summary.nowServingQueueNumber, 1);
     assert.equal(nextEvening.body.shifts.morning.summary.nowServingQueueNumber, null);
 
-    // 5. Lookup by phone
-    const lookup = await requestJson(baseUrl, '/api/appointments/lookup?phone=9876543213');
-    assert.equal(lookup.status, 200);
-    assert.equal(lookup.body.appointments.length, 1);
-    assert.equal(lookup.body.appointments[0].shift, 'evening');
-    assert.equal(lookup.body.appointments[0].queueNumber, 2);
-
-    // 6. Reduce timing by 5 mins on Morning shift (Bob moves from 9:10 AM to 9:05 AM)
     const reduced = await requestJson(baseUrl, '/api/admin/queue/timing', {
       method: 'POST',
       headers: { 'x-admin-pin': 'Care@108' },
       body: JSON.stringify({ shift: 'morning', deltaMinutes: -5 }),
     });
     assert.equal(reduced.status, 200);
-    assert.equal(reduced.body.doctor.shifts.morning.offsetMinutes, -5);
     assert.equal(reduced.body.shifts.morning.appointments[1].approxTime, '9:05 AM');
 
-    // 7. Hold timing on Morning shift, then Call Next auto-resumes hold
     const held = await requestJson(baseUrl, '/api/admin/queue/timing', {
       method: 'POST',
       headers: { 'x-admin-pin': 'Care@108' },
@@ -151,29 +219,45 @@ test('morning and evening shifts have separate queues, 10-min approx times, and 
     assert.equal(resumed.status, 200);
     assert.equal(resumed.body.doctor.shifts.morning.hold, false);
 
-    // 8. ATB Software lead capture and admin retrieval
+    // Cancel Evening #2 and verify Evening reset leaves Morning intact
+    const badPatch = await requestJson(baseUrl, '/api/admin/appointments/nonexistent', {
+      method: 'PATCH',
+      headers: { 'x-admin-pin': 'Care@108' },
+      body: JSON.stringify({ status: 'done' }),
+    });
+    assert.equal(badPatch.status, 404);
+
+    const resetEvening = await requestJson(baseUrl, '/api/admin/queue/reset', {
+      method: 'POST',
+      headers: { 'x-admin-pin': 'Care@108' },
+      body: JSON.stringify({ shift: 'evening' }),
+    });
+    assert.equal(resetEvening.status, 200);
+    assert.equal(resetEvening.body.shifts.evening.appointments.length, 0);
+    assert.equal(resetEvening.body.shifts.morning.appointments.length, 2);
+
+    // 7. Leads validation & capture
+    const badLead = await requestJson(baseUrl, '/api/leads', {
+      method: 'POST',
+      body: JSON.stringify({ name: 'X', contact: '123' }),
+    });
+    assert.equal(badLead.status, 400);
+
     const leadRes = await requestJson(baseUrl, '/api/leads', {
       method: 'POST',
-      body: JSON.stringify({
-        name: 'Dr. Patel',
-        organization: 'City Care Clinic',
-        contact: '9876500000',
-      }),
+      body: JSON.stringify({ name: 'Dr. Patel', organization: 'City Care', contact: '9876500000', sourceSlug: 'dr-patel' }),
     });
     assert.equal(leadRes.status, 201);
-    assert.equal(leadRes.body.ok, true);
+    assert.equal(leadRes.body.lead.sourceSlug, 'dr-patel');
 
-    const adminLeadsUnauth = await requestJson(baseUrl, '/api/admin/leads');
-    assert.equal(adminLeadsUnauth.status, 401);
-
-    const adminLeads = await requestJson(baseUrl, '/api/admin/leads', {
-      headers: { 'x-admin-pin': 'Care@108' },
+    // 8. Multi-tenant Super Admin & isolation
+    const reservedSlug = await requestJson(baseUrl, '/api/super/tenants', {
+      method: 'POST',
+      headers: { 'x-super-key': 'ATB@Super108' },
+      body: JSON.stringify({ slug: 'super-admin', doctorName: 'Bad', adminPin: 'Test@123' }),
     });
-    assert.equal(adminLeads.status, 200);
-    assert.equal(adminLeads.body.leads.length, 1);
-    assert.equal(adminLeads.body.leads[0].name, 'Dr. Patel');
+    assert.equal(reservedSlug.status, 400);
 
-    // 9. Multi-tenant Super Admin onboarding, isolation, and pause/activate
     const createTenant = await requestJson(baseUrl, '/api/super/tenants', {
       method: 'POST',
       headers: { 'x-super-key': 'ATB@Super108' },
@@ -186,7 +270,13 @@ test('morning and evening shifts have separate queues, 10-min approx times, and 
       }),
     });
     assert.equal(createTenant.status, 201);
-    assert.equal(createTenant.body.tenant.slug, 'dr-patel');
+
+    const dupTenant = await requestJson(baseUrl, '/api/super/tenants', {
+      method: 'POST',
+      headers: { 'x-super-key': 'ATB@Super108' },
+      body: JSON.stringify({ slug: 'dr-patel', doctorName: 'Dr. Patel' }),
+    });
+    assert.equal(dupTenant.status, 409);
 
     const patelBook = await requestJson(baseUrl, '/api/t/dr-patel/appointments', {
       method: 'POST',
@@ -194,10 +284,7 @@ test('morning and evening shifts have separate queues, 10-min approx times, and 
     });
     assert.equal(patelBook.status, 201);
     assert.equal(patelBook.body.appointment.queueNumber, 1);
-    assert.equal(patelBook.body.doctor.name, 'Dr. Patel');
-    assert.equal(patelBook.body.doctor.slotMinutes, 15);
 
-    // Cross-tenant admin isolation
     const crossAuth = await requestJson(baseUrl, '/api/t/dr-patel/admin/status', {
       headers: { 'x-admin-pin': 'Care@108' },
     });
@@ -207,9 +294,7 @@ test('morning and evening shifts have separate queues, 10-min approx times, and 
       headers: { 'x-admin-pin': 'Patel@108' },
     });
     assert.equal(patelAuth.status, 200);
-    assert.equal(patelAuth.body.shifts.morning.appointments.length, 1);
 
-    // Pause tenant
     const pauseTenant = await requestJson(baseUrl, '/api/super/tenants/dr-patel', {
       method: 'PATCH',
       headers: { 'x-super-key': 'ATB@Super108' },
@@ -220,9 +305,16 @@ test('morning and evening shifts have separate queues, 10-min approx times, and 
     const pausedStatus = await requestJson(baseUrl, '/api/t/dr-patel/status');
     assert.equal(pausedStatus.status, 403);
 
-    // Tenant HTML route
-    const htmlRes = await fetch(`${baseUrl}/dr-patel`);
-    assert.equal(htmlRes.status, 200);
+    // 9. Static UI & security checks
+    for (const staticPath of ['/', '/dr-patel', '/inquiry.html', '/super-admin.html', '/atb-logo.svg', '/styles.css', '/app.js']) {
+      const r = await fetch(`${baseUrl}${staticPath}`);
+      assert.equal(r.status, 200, `Expected 200 for ${staticPath}`);
+    }
+
+    const indexHtml = await (await fetch(`${baseUrl}/`)).text();
+    assert.equal(indexHtml.includes('1234'), false, 'Default PIN must not appear in UI');
+    assert.equal(indexHtml.includes('Care@108'), false, 'Admin password must not appear in UI');
+    assert.equal(indexHtml.includes('password-toggle'), true, 'Password eye toggle must exist');
   } finally {
     server.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });

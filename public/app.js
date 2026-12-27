@@ -208,6 +208,24 @@ function renderPatientView(data) {
   const selectedBookingCfg = data.doctor.shifts[selectedBookingShift];
   els.bookSubmitBtn.disabled = data.doctor.status === 'closed' || !selectedBookingCfg.enabled;
 
+  // Reflect closed shifts on radio options
+  ['morning', 'evening'].forEach((k) => {
+    const r = els.bookingForm.querySelector(`input[name="booking-shift"][value="${k}"]`);
+    if (!r) return;
+    const isEnabled = data.doctor.shifts[k].enabled;
+    r.disabled = !isEnabled;
+    const labelSpan = r.parentElement?.querySelector('span');
+    if (labelSpan) {
+      labelSpan.textContent = isEnabled ? data.doctor.shifts[k].label : `${data.doctor.shifts[k].label} (Closed)`;
+    }
+  });
+
+  // Update Inquiry link with current clinic slug
+  const inquiryLink = document.querySelector('.atb-inquiry-link');
+  if (inquiryLink) {
+    inquiryLink.href = `/inquiry.html?from=${encodeURIComponent(state.tenantSlug)}`;
+  }
+
   // Find user's ticket across both shifts
   const allAppts = [
     ...data.shifts.morning.appointments,
@@ -424,6 +442,22 @@ els.clearTicketBtn.addEventListener('click', () => {
   state.myTicketId = '';
   localStorage.removeItem(`clinic_my_ticket_id_${state.tenantSlug}`);
   els.myTicketBox.hidden = true;
+  els.lookupResult.hidden = true;
+});
+
+document.querySelectorAll('.password-toggle').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const input = document.getElementById(btn.getAttribute('data-target'));
+    if (!input) return;
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    btn.setAttribute('aria-pressed', String(show));
+    btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    const eye = btn.querySelector('.icon-eye');
+    const eyeOff = btn.querySelector('.icon-eye-off');
+    if (eye) eye.hidden = show;
+    if (eyeOff) eyeOff.hidden = !show;
+  });
 });
 
 els.lookupForm.addEventListener('submit', async (e) => {
