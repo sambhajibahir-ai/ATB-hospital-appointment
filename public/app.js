@@ -1,12 +1,25 @@
+function resolveTenantSlug() {
+  const seg = window.location.pathname.replace(/^\/+|\/+$/g, '').split('/')[0];
+  if (!seg || seg === 'index.html') return 'dr-verma';
+  return seg.toLowerCase();
+}
+
+const tenantSlug = resolveTenantSlug();
+
 const state = {
+  tenantSlug,
   activeTab: 'patient',
   patientShift: 'morning',
   adminShift: 'morning',
-  adminPin: sessionStorage.getItem('clinic_admin_pin') || '',
-  myTicketId: localStorage.getItem('clinic_my_ticket_id') || '',
+  adminPin: sessionStorage.getItem(`clinic_admin_pin_${tenantSlug}`) || '',
+  myTicketId: localStorage.getItem(`clinic_my_ticket_id_${tenantSlug}`) || '',
   publicData: null,
   adminData: null,
 };
+
+function apiUrl(subpath) {
+  return `/api/t/${encodeURIComponent(state.tenantSlug)}${subpath}`;
+}
 
 const els = {
   doctorName: document.getElementById('doctor-name'),
@@ -319,10 +332,15 @@ function renderAdminView(data) {
 
 async function loadPublicStatus() {
   try {
-    const data = await api('/api/status');
+    const data = await api(apiUrl('/status'));
     state.publicData = data;
     renderPatientView(data);
   } catch (err) {
+    if (err.status === 404 || err.status === 403) {
+      els.doctorName.textContent = err.status === 404 ? 'Clinic Not Found' : 'Clinic Paused';
+      els.doctorMeta.textContent = err.message;
+      els.bookSubmitBtn.disabled = true;
+    }
     console.error(err);
   }
 }
@@ -334,13 +352,13 @@ async function loadAdminStatus() {
     return;
   }
   try {
-    const data = await api('/api/admin/status');
+    const data = await api(apiUrl('/admin/status'));
     state.adminData = data;
     renderAdminView(data);
   } catch (err) {
     if (err.status === 401) {
       state.adminPin = '';
-      sessionStorage.removeItem('clinic_admin_pin');
+      sessionStorage.removeItem(`clinic_admin_pin_${state.tenantSlug}`);
       els.adminLoginCard.hidden = false;
       els.adminDashboard.hidden = true;
     }
@@ -381,7 +399,7 @@ els.bookingForm.addEventListener('submit', async (e) => {
   els.bookingError.hidden = true;
   const shift = els.bookingForm.querySelector('input[name="booking-shift"]:checked')?.value || 'morning';
   try {
-    const res = await api('/api/appointments', {
+    const res = await api(apiUrl('/appointments'), {
       method: 'POST',
       body: JSON.stringify({
         shift,
@@ -390,7 +408,7 @@ els.bookingForm.addEventListener('submit', async (e) => {
       }),
     });
     state.myTicketId = res.appointment.id;
-    localStorage.setItem('clinic_my_ticket_id', res.appointment.id);
+    localStorage.setItem(`clinic_my_ticket_id_${state.tenantSlug}`, res.appointment.id);
     els.patientName.value = '';
     els.patientPhone.value = '';
     setPatientShift(shift);
@@ -404,7 +422,7 @@ els.bookingForm.addEventListener('submit', async (e) => {
 
 els.clearTicketBtn.addEventListener('click', () => {
   state.myTicketId = '';
-  localStorage.removeItem('clinic_my_ticket_id');
+  localStorage.removeItem(`clinic_my_ticket_id_${state.tenantSlug}`);
   els.myTicketBox.hidden = true;
 });
 
@@ -418,7 +436,7 @@ els.lookupForm.addEventListener('submit', async (e) => {
     : `phone=${encodeURIComponent(q)}`;
 
   try {
-    const data = await api(`/api/appointments/lookup?${param}`);
+    const data = await api(apiUrl(`/appointments/lookup?${param}`));
     if (data.appointments.length === 0) {
       els.lookupResult.textContent = 'No matching ticket found.';
       els.lookupResult.hidden = false;
@@ -426,7 +444,7 @@ els.lookupForm.addEventListener('submit', async (e) => {
     }
     const latest = data.appointments[data.appointments.length - 1];
     state.myTicketId = latest.id;
-    localStorage.setItem('clinic_my_ticket_id', latest.id);
+    localStorage.setItem(`clinic_my_ticket_id_${state.tenantSlug}`, latest.id);
     setPatientShift(latest.shift);
     els.lookupResult.textContent = `Loaded ${latest.shift} ticket #${latest.queueNumber} (${latest.name}).`;
     els.lookupResult.hidden = false;
@@ -442,12 +460,12 @@ els.adminLoginForm.addEventListener('submit', async (e) => {
   els.adminLoginError.hidden = true;
   const pin = els.adminPinInput.value.trim();
   try {
-    await api('/api/admin/login', {
+    await api(apiUrl('/admin/login'), {
       method: 'POST',
       body: JSON.stringify({ pin }),
     });
     state.adminPin = pin;
-    sessionStorage.setItem('clinic_admin_pin', pin);
+    sessionStorage.setItem(`clinic_admin_pin_${state.tenantSlug}`, pin);
     els.adminPinInput.value = '';
     await loadAdminStatus();
   } catch (err) {
@@ -461,7 +479,7 @@ els.shiftForm.addEventListener('submit', async (e) => {
   els.shiftFeedback.hidden = true;
   els.shiftError.hidden = true;
   try {
-    const data = await api('/api/admin/shift', {
+    const data = await api(apiUrl('/admin/shift'), {
       method: 'PUT',
       body: JSON.stringify({
         name: els.adminDocName.value,
@@ -494,7 +512,7 @@ els.shiftForm.addEventListener('submit', async (e) => {
 
 els.callNextBtn.addEventListener('click', async () => {
   try {
-    const data = await api('/api/admin/queue/next', {
+    const data = await api(apiUrl('/admin/queue/next'), {
       method: 'POST',
       body: JSON.stringify({ shift: state.adminShift }),
     });
@@ -507,7 +525,7 @@ els.callNextBtn.addEventListener('click', async () => {
 
 async function updateLiveTiming(payload) {
   try {
-    const data = await api('/api/admin/queue/timing', {
+    const data = await api(apiUrl('/admin/queue/timing'), {
       method: 'POST',
       body: JSON.stringify({ shift: state.adminShift, ...payload }),
     });
@@ -529,7 +547,7 @@ els.holdTimingBtn.addEventListener('click', () => {
 els.resetQueueBtn.addEventListener('click', async () => {
   if (!confirm(`Clear all appointments and reset ${state.adminShift} shift queue to #1?`)) return;
   try {
-    const data = await api('/api/admin/queue/reset', {
+    const data = await api(apiUrl('/admin/queue/reset'), {
       method: 'POST',
       body: JSON.stringify({ shift: state.adminShift }),
     });
@@ -546,7 +564,7 @@ els.adminQueueList.addEventListener('click', async (e) => {
   const id = btn.getAttribute('data-id');
   const status = btn.getAttribute('data-action');
   try {
-    const data = await api(`/api/admin/appointments/${encodeURIComponent(id)}`, {
+    const data = await api(apiUrl(`/admin/appointments/${encodeURIComponent(id)}`), {
       method: 'PATCH',
       body: JSON.stringify({ status }),
     });

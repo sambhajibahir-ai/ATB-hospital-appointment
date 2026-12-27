@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ATB Software — Super Admin</title>
+  <link rel="icon" type="image/svg+xml" href="/atb-logo.svg" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <img src="/atb-logo.svg" alt="ATB Software" width="38" height="38" />
+        <div>
+          <h1>ATB Software — Clinics</h1>
+          <p class="muted">Multi-tenant clinic onboarding &amp; inquiries</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <a href="/" class="btn btn-ghost btn-sm" style="text-decoration:none;">Main Clinic</a>
+      </div>
+    </header>
+
+    <section id="login-card" class="card narrow-card">
+      <h2>Super Admin Access</h2>
+      <p class="muted small">Enter your ATB Super Admin key to manage clinics and inquiries.</p>
+      <form id="login-form" class="form-stack">
+        <label class="field">
+          <span>Super Admin Key</span>
+          <input id="super-key-input" type="password" placeholder="Enter key" required />
+        </label>
+        <button type="submit" class="btn btn-primary">Unlock</button>
+      </form>
+      <p id="login-error" class="error-msg" hidden></p>
+    </section>
+
+    <div id="dashboard" hidden>
+      <div class="two-col">
+        <section class="card">
+          <h2>Add New Clinic</h2>
+          <p class="muted small">Each clinic gets its own URL (e.g. <code>/dr-patel</code>) and isolated queue.</p>
+          <form id="create-tenant-form" class="form-stack">
+            <label class="field">
+              <span>URL Slug</span>
+              <input id="new-slug" type="text" placeholder="e.g. dr-patel" required minlength="2" />
+            </label>
+            <div class="form-row">
+              <label class="field">
+                <span>Doctor / Clinic Name</span>
+                <input id="new-doc-name" type="text" placeholder="e.g. Dr. Patel" required minlength="2" />
+              </label>
+              <label class="field">
+                <span>Specialty</span>
+                <input id="new-specialty" type="text" placeholder="e.g. Pediatrician" />
+              </label>
+            </div>
+            <div class="form-row">
+              <label class="field">
+                <span>Admin Password</span>
+                <input id="new-pin" type="text" placeholder="e.g. Patel@108" required minlength="4" />
+              </label>
+              <label class="field">
+                <span>Mins / Patient</span>
+                <input id="new-slot-mins" type="number" value="10" min="1" max="120" />
+              </label>
+            </div>
+            <button type="submit" class="btn btn-primary">Create Clinic</button>
+          </form>
+          <p id="create-feedback" class="success-msg" hidden></p>
+          <p id="create-error" class="error-msg" hidden></p>
+        </section>
+
+        <section class="card">
+          <div class="card-header-row">
+            <h2>Active Clinics</h2>
+            <span id="tenants-count" class="muted small">0 clinics</span>
+          </div>
+          <div id="tenants-list" class="queue-list"></div>
+        </section>
+      </div>
+
+      <section class="card" style="margin-top:16px;">
+        <div class="card-header-row">
+          <h2>ATB Software Inquiries</h2>
+          <span id="leads-count" class="muted small">0 leads</span>
+        </div>
+        <div id="leads-list" class="queue-list"></div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    let superKey = sessionStorage.getItem('atb_super_key') || '';
+    const loginCard = document.getElementById('login-card');
+    const dashboard = document.getElementById('dashboard');
+    const loginError = document.getElementById('login-error');
+
+    async function api(url, opts = {}) {
+      const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
+      if (superKey) headers['x-super-key'] = superKey;
+      const res = await fetch(url, { cache: 'no-store', ...opts, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = new Error(data.error || 'Request failed');
+        err.status = res.status;
+        throw err;
+      }
+      return data;
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    async function loadOverview() {
+      if (!superKey) return;
+      try {
+        const data = await api('/api/super/overview');
+        loginCard.hidden = true;
+        dashboard.hidden = false;
+
+        document.getElementById('tenants-count').textContent = `${data.tenants.length} clinics`;
+        document.getElementById('tenants-list').innerHTML = data.tenants.map((t) => `
+          <div class="queue-item">
+            <div>
+              <div class="q-name">${escapeHtml(t.doctorName)} <span class="muted small">(${escapeHtml(t.specialty)})</span></div>
+              <div class="q-sub"><a href="/${encodeURIComponent(t.slug)}" target="_blank">/${escapeHtml(t.slug)}</a> • ${t.appointmentCount} appts</div>
+            </div>
+            <div class="q-right">
+              <span class="tag ${t.active ? 'tag-done' : 'tag-cancelled'}">${t.active ? 'Active' : 'Paused'}</span>
+              <button class="btn btn-ghost btn-sm" data-slug="${escapeHtml(t.slug)}" data-active="${!t.active}">${t.active ? 'Pause' : 'Activate'}</button>
+            </div>
+          </div>
+        `).join('') || '<p class="empty-state">No clinics yet.</p>';
+
+        document.getElementById('leads-count').textContent = `${data.leads.length} leads`;
+        document.getElementById('leads-list').innerHTML = data.leads.slice().reverse().map((l) => `
+          <div class="queue-item">
+            <div>
+              <div class="q-name">${escapeHtml(l.name)}${l.organization ? ` • ${escapeHtml(l.organization)}` : ''}</div>
+              <div class="q-sub">${escapeHtml(l.contact)} • from /${escapeHtml(l.sourceSlug || 'dr-verma')}</div>
+            </div>
+            <span class="tag tag-waiting">${escapeHtml(new Date(l.createdAt).toLocaleDateString())}</span>
+          </div>
+        `).join('') || '<p class="empty-state">No inquiries yet.</p>';
+      } catch (err) {
+        if (err.status === 401) {
+          superKey = '';
+          sessionStorage.removeItem('atb_super_key');
+          loginCard.hidden = false;
+          dashboard.hidden = true;
+        }
+      }
+    }
+
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      loginError.hidden = true;
+      const key = document.getElementById('super-key-input').value.trim();
+      try {
+        await api('/api/super/login', { method: 'POST', body: JSON.stringify({ key }) });
+        superKey = key;
+        sessionStorage.setItem('atb_super_key', key);
+        await loadOverview();
+      } catch (err) {
+        loginError.textContent = err.message;
+        loginError.hidden = false;
+      }
+    });
+
+    document.getElementById('create-tenant-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fb = document.getElementById('create-feedback');
+      const errEl = document.getElementById('create-error');
+      fb.hidden = true;
+      errEl.hidden = true;
+      try {
+        const res = await api('/api/super/tenants', {
+          method: 'POST',
+          body: JSON.stringify({
+            slug: document.getElementById('new-slug').value,
+            doctorName: document.getElementById('new-doc-name').value,
+            specialty: document.getElementById('new-specialty').value,
+            adminPin: document.getElementById('new-pin').value,
+            slotMinutes: Number(document.getElementById('new-slot-mins').value),
+          }),
+        });
+        e.target.reset();
+        fb.textContent = `Created /${res.tenant.slug} (${res.tenant.doctorName}).`;
+        fb.hidden = false;
+        await loadOverview();
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.hidden = false;
+      }
+    });
+
+    document.getElementById('tenants-list').addEventListener('click', async (e) => {
+      const btn = e.target.closest('button[data-slug]');
+      if (!btn) return;
+      await api(`/api/super/tenants/${encodeURIComponent(btn.dataset.slug)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ active: btn.dataset.active === 'true' }),
+      });
+      await loadOverview();
+    });
+
+    loadOverview();
+  </script>
+</body>
+</html>

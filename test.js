@@ -172,6 +172,57 @@ test('morning and evening shifts have separate queues, 10-min approx times, and 
     assert.equal(adminLeads.status, 200);
     assert.equal(adminLeads.body.leads.length, 1);
     assert.equal(adminLeads.body.leads[0].name, 'Dr. Patel');
+
+    // 9. Multi-tenant Super Admin onboarding, isolation, and pause/activate
+    const createTenant = await requestJson(baseUrl, '/api/super/tenants', {
+      method: 'POST',
+      headers: { 'x-super-key': 'ATB@Super108' },
+      body: JSON.stringify({
+        slug: 'dr-patel',
+        doctorName: 'Dr. Patel',
+        specialty: 'Pediatrician',
+        adminPin: 'Patel@108',
+        slotMinutes: 15,
+      }),
+    });
+    assert.equal(createTenant.status, 201);
+    assert.equal(createTenant.body.tenant.slug, 'dr-patel');
+
+    const patelBook = await requestJson(baseUrl, '/api/t/dr-patel/appointments', {
+      method: 'POST',
+      body: JSON.stringify({ shift: 'morning', name: 'Kid One', phone: '9000011111' }),
+    });
+    assert.equal(patelBook.status, 201);
+    assert.equal(patelBook.body.appointment.queueNumber, 1);
+    assert.equal(patelBook.body.doctor.name, 'Dr. Patel');
+    assert.equal(patelBook.body.doctor.slotMinutes, 15);
+
+    // Cross-tenant admin isolation
+    const crossAuth = await requestJson(baseUrl, '/api/t/dr-patel/admin/status', {
+      headers: { 'x-admin-pin': 'Care@108' },
+    });
+    assert.equal(crossAuth.status, 401);
+
+    const patelAuth = await requestJson(baseUrl, '/api/t/dr-patel/admin/status', {
+      headers: { 'x-admin-pin': 'Patel@108' },
+    });
+    assert.equal(patelAuth.status, 200);
+    assert.equal(patelAuth.body.shifts.morning.appointments.length, 1);
+
+    // Pause tenant
+    const pauseTenant = await requestJson(baseUrl, '/api/super/tenants/dr-patel', {
+      method: 'PATCH',
+      headers: { 'x-super-key': 'ATB@Super108' },
+      body: JSON.stringify({ active: false }),
+    });
+    assert.equal(pauseTenant.status, 200);
+
+    const pausedStatus = await requestJson(baseUrl, '/api/t/dr-patel/status');
+    assert.equal(pausedStatus.status, 403);
+
+    // Tenant HTML route
+    const htmlRes = await fetch(`${baseUrl}/dr-patel`);
+    assert.equal(htmlRes.status, 200);
   } finally {
     server.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });
