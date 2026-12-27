@@ -26,8 +26,8 @@
       <h2>Super Admin Access</h2>
       <p class="muted small">Enter your ATB Super Admin key to manage clinics and inquiries.</p>
       <form id="login-form" class="form-stack">
-        <label class="field">
-          <span>Super Admin Key</span>
+        <div class="field">
+          <label for="super-key-input">Super Admin Key</label>
           <div class="password-wrap">
             <input id="super-key-input" type="password" placeholder="Enter key" required />
             <button type="button" class="password-toggle" data-target="super-key-input" aria-label="Show password" aria-pressed="false">
@@ -41,7 +41,7 @@
               </svg>
             </button>
           </div>
-        </label>
+        </div>
         <button type="submit" class="btn btn-primary">Unlock</button>
       </form>
       <p id="login-error" class="error-msg" hidden></p>
